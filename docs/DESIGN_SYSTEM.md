@@ -6,7 +6,7 @@
 | | |
 |---|---|
 | **Status** | v1.2 — reviewed for the LCD projector and an adult audience; all WP-10 changes approved by the owner ([TREATMENT §08–§09](TREATMENT.md)) |
-| **Last updated** | 2026-11-17 |
+| **Last updated** | 2026-12-06 |
 
 ---
 
@@ -130,7 +130,11 @@ sparkles) are drawn in code, not in the clip.
 - **Safety limits (non-negotiable):**
   - No flashes faster than **3 per second**.
   - No full-frame brightness jump bigger than 50% in under 0.5 s.
-  - Fireworks bloom and fade (≥ 0.8 s); no bangs on the soundtrack.
+  - Fireworks bloom and fade (≥ 0.8 s).
+  - **Firework sound (owner, 2026-12-06):** the s10 finale fireworks may have real, balanced firework sounds:
+    launch whistles, rounded bursts and crackle, each synced to its shell. Not harsh or overly loud: soft attacks
+    (no clipped transients), bursts sit under the music, levelled in the master mix (§08 Mix). This relaxes
+    "no bangs" for the finale fireworks only; everywhere else it stands.
 
 ## 07 · Zone usage
 
@@ -153,7 +157,7 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - **Music:** instrumental public-domain Christmas repertoire (orchestral, music box, light big-band).
 - **Sound effects:** soft and cartoony (sleigh bells, sparkles, paw pats, whoosh, "boing"). Nothing sharp or loud.
 - **Never use** (the real pets react): bangs or explosions, dog barks or whines, meows, doorbells or knocks, squeaky
-  toys. Fireworks are visual, with at most a soft musical swell.
+  toys. Exception: the s10 finale fireworks have real, balanced firework sounds (§06, owner 2026-12-06).
 - **The pets talk** (owner): character voices in neutral Latin American Spanish, animated-feature style; the narrator
   frames the story. Speech only, never realistic barks or meows.
 - **Animation quality** (owner): no "MS Paint" look. Characters and Santa use real animation (TREATMENT §09); code is
@@ -182,6 +186,7 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - The UI must be hideable (Hide ✕, top-left corner to restore), because whatever is on screen is projected.
 
 ## Changelog
+- **2026-12-06** — §06/§08: real, balanced firework sounds allowed in the s10 finale only (owner decision); flash limit unchanged.
 - **2026-11-18** — WP-08b: §09 media-pack audio files (`master-mix`, `music-box-loop`).
 - **2026-11-18** — §09: clips are stacked alpha (owner: no black boxes).
 - **2026-11-18** — WP-04: §09 clip specs and storage; model sheets in `assets/characters/<name>/`.

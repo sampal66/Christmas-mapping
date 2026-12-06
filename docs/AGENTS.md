@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | **Status** | v1.1 |
-| **Last updated** | 2026-11-18 |
+| **Last updated** | 2026-12-06 |
 
 ---
 
@@ -110,7 +110,9 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
      *Sleigh Ride*, *White Christmas*…).
    - Record the source and licence of every downloaded asset in `assets/CREDITS.md`.
 4. **Safety:** respect the motion limits in DESIGN_SYSTEM §06 (no flashes > 3/s, no loud bangs). A baby and a
-   noise-sensitive dog are in the audience.
+   noise-sensitive dog are in the audience. **One exception (owner, 2026-12-06):** the s10 finale fireworks may use
+   real, balanced firework sounds (launch whistles, bursts, crackle): never harsh or overly loud, levelled in the
+   master mix (DESIGN_SYSTEM §06/§08). Nowhere else; the flash limit (≤ 3/s) stays.
 5. **No new dependencies or build tools** without the owner's approval. The app must stay "open and run".
 6. **Target device:** iPad Air 5 Safari (iPadOS 27) at 1920×1080 output, 60 fps. Avoid APIs Safari lacks.
 
@@ -148,6 +150,7 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 - An auto-calibration agent (projected pattern + iPad camera).
 
 ## Changelog
+- **2026-12-06** — §06: real, balanced firework sounds allowed in the s10 finale only (owner decision; flash limit unchanged).
 - **2026-11-19** — §06: public-domain characters added to the allowed cameos (owner approved, WP-12).
 - **2026-11-18** — §02/§03: QA runs `tools/precheck.js` before every owner scene review (WP-12).
 - **2026-11-16** — v1.1: §03a session strategy (one WP per session, narrow reads, mandatory handoff); CONTROL.md.

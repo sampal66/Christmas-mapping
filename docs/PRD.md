@@ -91,7 +91,7 @@ Deliver a reliable, delightful, baby-safe show on Dec 24 that:
 | **Budget** | Projector ≤ USD 100 (target ~USD 60) + adapter ~USD 15. ElevenLabs Standard plan; small top-ups only. |
 | **Performance** | 60 fps target, never below 30 fps on the iPad Air 5 during the show. |
 | **Reliability** | The show must survive a browser reload (calibration persists) and has an MP4 fallback. |
-| **Safety (baby + dog)** | No flashes faster than 3 per second; no sudden loud sounds; moderate master volume; soft, fading fireworks. |
+| **Safety (baby + dog)** | No flashes faster than 3 per second; no sudden loud sounds; moderate master volume; soft, fading fireworks (s10: real, balanced firework sounds allowed, owner 2026-12-06). |
 | **Privacy** | The repo is public: no baby name, family photos or personal audio in git. Placeholder `{BABY}`. |
 | **Legal** | Only original, public-domain, or properly licensed assets. |
 | **Language** | Narration in Spanish; everything else (code, docs, UI) in English. |
@@ -140,6 +140,7 @@ Target ≈12 min (agreed range 10–15). The beat sheet, live-moment plan and cu
 | Tree too bright or green | Tree lights off until the finale; the flocked tips take colour well. |
 
 ## Changelog
+- **2026-12-06** — Safety: balanced firework sounds allowed in the s10 finale (owner decision).
 - **2026-12-06** — WP-09b: M3 status (guided calibration, quick re-check).
 - **2026-11-22** — WP-09a: M12 status (guided Setup on the Room model page).
 - **2026-11-20** — WP-16: C2 status (pet spacing: no character overlaps another).
