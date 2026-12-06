@@ -139,7 +139,7 @@ export default {
   beats,
   zones: ['wall', 'backdrop', 'tree', 'star', 'rightStrip'],
   enter() { sequence(); loadArt(); },
-  draw(zoneId, ctx, w, h, t, local) {
+  draw(zoneId, ctx, w, h, t, local, env) {
     const A = 1 - easeInOutSine(C.prog(local, 'out', duration));
     const sky = B.steps(local, C.at('sky'), 15);
     const { bt, soft, bar } = beatClock(B, t - local, local);
@@ -229,9 +229,12 @@ export default {
       case 'tree': {
         // calm: soft twinkle; during a ride: meteors pour down the tree and it spins up
         const R = ride(local);
-        megaTree(ctx, w, h, bt - (t - local), { spin: (bt - (t - local)) * (0.15 + 0.6 * R.e), alpha: A, size: 0.85, layers: [
-          { pattern: 'twinkle', colors: ['snow', 'ice', 'gold'], alpha: (0.35 + 0.15 * bar) * sky },
+        // WP-17: brighter base, and the tip catches gold as each constellation forms (the payoff after each ride)
+        const formed = Math.max(...RIDES.slice(0, 3).map(([cue]) => C.env(local, C.at(cue) + 1.5, C.at(cue) + 5, 0.8, 2)));
+        megaTree(ctx, w, h, bt - (t - local), { spin: (bt - (t - local)) * (0.15 + 0.6 * R.e), alpha: A, size: 0.85, mask: env?.zone?.mask, gain: 0.3, layers: [
+          { pattern: 'twinkle', colors: ['snow', 'ice', 'gold'], alpha: (0.45 + 0.15 * bar) * sky },
           { pattern: 'meteors', params: { count: 18, speed: 1.2 }, colors: ['ice', 'snow', 'plum'], alpha: R.e },
+          { pattern: 'tipFire', params: { reach: 0.25 }, colors: ['gold', 'snow'], alpha: 0.7 * formed },
         ] });
         break;
       }

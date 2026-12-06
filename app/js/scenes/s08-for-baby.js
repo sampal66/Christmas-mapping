@@ -5,7 +5,7 @@
 import { cueSheet, loadFonts, snowfall, starHalo, constellation, ORION, CANIS_MAJOR, CANIS_MINOR, FELIS,
   easeInOutSine, clamp } from '../fx/index.js';
 import { drawWarmStar } from './star-story.js';
-import { skyBase, BOX_ZONES, storyTower, storyAlpha } from './common.js';
+import { skyBase, BOX_ZONES, storyTower, storyTree, storyAlpha } from './common.js';
 import { stripAurora } from '../fx/strip.js';
 import { stageLayout, storyChimney, stagePets, drawPets, drawGuest, preloadTracks, look, act } from './stage.js';
 import { preloadClips } from '../fx/clips.js';
@@ -46,9 +46,10 @@ export default {
   duration,
   cues,
   story: true,
-  zones: ['wall', 'star', ...BOX_ZONES, 'rightStrip'],
+  zones: ['wall', 'star', ...BOX_ZONES, 'tree', 'rightStrip'],
   enter() { loadFonts(); preloadTracks(tracks); preloadClips([VELVETEEN]); },
   draw(zoneId, ctx, w, h, t, local, env) {
+    if (storyTree(zoneId, ctx, w, h, t, local, c('out'), duration, env, 1)) return;   // WP-17: the tree breathes
     if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration)) {
       const SL = stagePets(zoneId, ctx, w, h, t, env, tracks, local, { inAt: c('gather'), outAt: c('out'), alpha: storyAlpha(local, c('out'), duration) });
       if (SL) drawGuest(ctx, SL, 'velveteen', VELVETEEN, local, { ...SL.guest, here: zoneId, flip: true, inAt: c('gather') + 0.6, outAt: c('out'), loop: true });

@@ -106,8 +106,15 @@ sparkles) are drawn in code, not in the clip.
   beat (speed 0.65–1.35×); accents swell in and decay smoothly; draw-ons glide from beat to beat.
 - **Tree:** a turning 3D "mega-tree" of light points running pro light-show patterns (rings, candy-cane bars,
   helix, meteors, shockwaves, galaxy, plasma; reference: xLights / Light-O-Rama mega trees, Twinkly), not flat bands.
-- **Pacing like a rollercoaster (owner, 2026-11-17):** alternate explosive *rides* (warp-speed stars, comets, aurora,
-  galaxies sweeping past) with calm *pauses* that hold on each figure. Rides build for ≈3–4 s, peak, and settle;
+- **The tree is never dark, and every light-show scene has an arc** (owner 2026-12-06, WP-17): patterns are fitted to
+  the calibrated tree mask row by row (tip to the bottom corners, no dead spots). Builds **climb** spiral strands to
+  the tip over 3.5–4 s ending on the downbeat; the big moment **wipes** colour up from the base and the **tip catches
+  gold fire**; tender bars beat like a **heart**; then a breath. s04 has the tree too (shockwaves as the boxes burst,
+  a climb into the finale), and in s10 the gift boxes answer the tree with a light sweep round the tower each bar.
+  Story scenes (s03/s05/s07/s08) keep a warm breathing twinkle (≈ 15–25 %), a little brighter when the star is near
+  (`storyTree`).
+- **Pacing like a rollercoaster (owner, 2026-11-17):** alternate explosive *rides* (the Milky Way drifting past, meteor
+  showers, the aurora; WP-22) with calm *pauses* that hold on each figure. Rides build for ≈3–4 s, peak, and settle;
   intensity always ramps (never jumps), so the flash limits still hold.
 - **Stars look like stars:** sky stars use real spectral colours (blue-white O/B → white A → yellow-white F/G →
   orange K → red-orange M), mostly faint with a few bright ones carrying thin diffraction spikes, and gentle
@@ -192,6 +199,7 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - **Show night (WP-18):** one big **Start show** button (≥ 64 px) first in the panel: plays + fullscreen in one tap. Everything else is in folding sections (closed by default) so the panel never needs a scroll, which would exit fullscreen on the iPad.
 
 ## Changelog
+- **2026-12-06** — §06: the tree never goes dark; mask-fitted mega-tree, build/peak/breath moves, s04 tree, story-scene breathing tree (WP-17).
 - **2026-12-06** — §06: night-sky arrivals/exits, comet-tail lost star, Milky Way rides; no spirals or galaxies (WP-22).
 - **2026-12-06** — §07: the gift boxes are live stages: pets in the cottage windows and door (WP-20).
 - **2026-12-06** — §03: darker sky by default (`?sky=`), owner wall test (WP-19); points of light are drawn round on every zone.

@@ -3,7 +3,7 @@
 // A warm ripple from the lit star, footlights burst, a sparkle trail where the sleigh will fly, soft fireworks,
 // then the stars gather into the family portrait (a star-swarm portrait from one family photo: family-portrait.js) and
 // "¡Feliz Navidad!". Fades to the starfield (TREATMENT §04).
-import { cueSheet, beatGrid, megaTree, firework3d, sparkleBurst, footlights, boxFaces, towerGlow, cottageFace, snowfall,
+import { cueSheet, beatGrid, megaTree, firework3d, sparkleBurst, footlights, boxFaces, towerGlow, cottageFace, wrapSweep, snowfall,
   starHalo, projectedStar, loadFonts, portraitSwarm,
   cloudScatter, cloudSphere, cloudText, formation, renderCloud, sweepColors,
   glowSprite, dot, additive, glowStroke, easeInOutSine, clamp, rand, sparkFountain } from '../fx/index.js';
@@ -248,6 +248,13 @@ export default {
         boxFaces(ctx, w, h, local, { beats: B, shift: f.top ? 0 : B.beatLen / 2, mode: fw > 0.5 ? 'all' : 'cells', face: f.face,
           colors: f.top ? ['plum', 'rose'] : ['cranberry', 'gold'], level: A * (0.4 + 0.4 * fw) * (1 - 0.5 * fam) * (1 - 0.75 * wv), seed: f.top ? 5 : 6 });
         towerGlow(ctx, w, h, t, { face: f.face, top: f.top, level: f.top ? 0.16 : 0.13, alpha: A * wv });
+        // WP-17: the boxes answer the tree: through the fireworks a light sweep runs round the tower on every bar,
+        // half a bar after the tree's tip flares (side → front on the top box, the other way on the bottom one).
+        const fwOn = C.env(local, C.at('fireworks'), C.at('wave') - 2, 0.5, 1.5);
+        if (fwOn > 0) {
+          const age = (B.at(local).barPhase + 0.5) % 1;
+          wrapSweep(ctx, w, h, local, { p: f.top ? -0.3 + age * 2.6 : 2.3 - age * 2.6, face: f.face, color: f.top ? 'rose' : 'gold', alpha: 0.55 * A * fwOn * (1 - wv) });
+        }
         // WP-20: the cottage opens for the wave: the cats in their windows, the rabbit in the door.
         cottageFace(ctx, w, h, t, { box: f.box, face: f.face, alpha: A * wv, stage: true });
         if (wv > 0) {
@@ -261,10 +268,17 @@ export default {
         // Mega-tree: a warm shockwave rolls down from the lit star on the first two downbeats, then a rainbow helix
         // turns through the fireworks; quiet gold plasma under the family constellation.
         const lt = bt - (t - local), spin = lt * 0.45;
-        megaTree(ctx, w, h, lt, { spin, alpha: A, layers: [
+        // WP-17: a climb into the fireworks, the tip on fire through them (brighter on each bar), a heartbeat under
+        // the family constellation, and a gold wipe as the greeting is spelt.
+        const FW = C.at('fireworks'), TI = C.at('title');
+        megaTree(ctx, w, h, lt, { spin, alpha: A, mask: env?.zone?.mask, gain: 0.35, layers: [
+          { pattern: 'climb', t: local, params: { t0: FW - 4, dur: 4, count: 3, turns: 2.5 }, colors: ['gold', 'snow', 'rose'], alpha: 1 },
+          { pattern: 'tipFire', params: { reach: 0.3 }, colors: ['gold', 'candle'], alpha: C.env(local, FW, C.at('wave') - 2, 0.5, 2) * (0.6 + 0.4 * bar) },
+          { pattern: 'heartbeat', t: local, params: { period: B.beatLen * B.perBar, floor: 0.2 }, colors: ['rose', 'candle'], alpha: 0.35 * fam },
+          { pattern: 'wipe', t: local, params: { t0: TI, dur: 2 }, colors: ['gold'], alpha: 0.55 * (1 - C.prog(local, TI + 4, TI + 9)) },
           ...[0, 1].map((j) => ({ pattern: 'shockwave', t: local, params: { t0: B.time(j * B.perBar), u0: 0, k0: 0, speed: 0.55, width: 0.09, life: 2.6 }, colors: ['candle'] })),
           { pattern: 'helix', params: { count: 4, turns: 2, speed: 0.4, width: 0.15 }, colors: ['gold', 'cranberry', 'pine', 'ice', 'plum', 'rose'], alpha: C.prog(local, 2, 5) * (1 - 0.8 * fam) * (0.85 + 0.15 * pulse) },
-          { pattern: 'twinkle', colors: ['gold', 'snow'], alpha: 0.45 },
+          { pattern: 'twinkle', colors: ['gold', 'snow'], alpha: 0.55 },
           { pattern: 'plasma', colors: ['gold', 'candle', 'gold', 'rose'], alpha: 0.45 * fam * (0.8 + 0.2 * bar) },
         ] });
         break;

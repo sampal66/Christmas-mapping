@@ -11,7 +11,9 @@
 //              pet portraits are smaller and unchanged). The lights grow a little to keep the picture solid.
 //   toys       s04 box chaos: ≈ 1/3 fewer objects in each toss wave (singles stay), so fewer to fly and bounce.
 //   fireworks  s10 fireworks: ≈ 1/3 fewer shells (every third non-willow shell; the willow crown stays).
-export const PERF = { portrait: false, toys: false, fireworks: false };
+//   tree       every mega-tree (WP-17: it now runs in every scene but s09): ≈ half the lights (0.7× the rings), a
+//              little larger, same patterns.
+export const PERF = { portrait: false, toys: false, fireworks: false, tree: false };
 
 const KEY = 'xmas.perf';
 

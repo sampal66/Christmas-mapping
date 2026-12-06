@@ -6,7 +6,7 @@ import { cueSheet, loadFonts, easeInOutSine, clamp } from '../fx/index.js';
 import { drawReturn, RETURN_PATH, carryWalk, walkSpan } from './star-story.js';
 import { stageLayout, stagePets, xfadeAlphas, drawPets, drawPetClip, preloadTracks, talk, look, act, CONNOR_MOUTH, PET_SIZE } from './stage.js';
 import { preloadClips } from '../fx/clips.js';
-import { BOX_ZONES, storyTower, storyAlpha, skyBase } from './common.js';
+import { BOX_ZONES, storyTower, storyTree, storyAlpha, skyBase } from './common.js';
 import { stripStarPath, pixelAspect } from '../fx/strip.js';
 
 const cues = [{ t: 0, name: 'pooh-in' }, { t: 15, name: 'found' }, { t: 30, name: 'carry' }, { t: 50, name: 'fly' }, { t: 60, name: 'settle' }, { t: 71, name: 'out' }];
@@ -70,9 +70,10 @@ export default {
   duration,
   cues,
   story: true,
-  zones: ['wall', 'star', ...BOX_ZONES, 'rightStrip'],
+  zones: ['wall', 'star', ...BOX_ZONES, 'tree', 'rightStrip'],
   enter() { loadFonts(); preloadTracks(tracks); preloadClips([POOH, POOH_HOLD, POOH_WAVE]); },
   draw(zoneId, ctx, w, h, t, local, env) {
+    if (storyTree(zoneId, ctx, w, h, t, local, c('out'), duration, env, clamp((local - c('fly')) / (c('settle') + 2 - c('fly'))))) return;   // WP-17: the tree breathes
     if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration)) {
       // WP-20: the cats watch from their windows and Alaska from the open door
       stagePets(zoneId, ctx, w, h, t, env, tracks, local, { inAt: c('found') - 4, outAt: c('out'), override: (SL) => ({ alaska: SL.atDoor('alaska') }), alpha: storyAlpha(local, c('out'), duration) })?.frames();

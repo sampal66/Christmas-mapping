@@ -21,6 +21,7 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
     (tripod knocked), shift it all back with the arrows; if one zone is off, redo that step in Guided.
 - **Test**: grid / full white / per-zone colours, for checking coverage and light spill.
 - **Demo**: placeholder effects (snow, stars, tree colour waves, gift boxes, edge chase, star glow) to prove the pipeline.
+- **Rehearsal / show-night checklist:** [docs/REHEARSAL.md](../docs/REHEARSAL.md) (projector focus on the gold topper, keystone off, iPad, quick re-check, sound level).
 - **Show night (WP-18):** open the app in a **Safari tab** (the home-screen icon can't go fullscreen) and tap the big
   **▶ Start show** at the top of the panel: one tap plays the show (from any mode) and goes fullscreen. Don't scroll
   the page: a swipe exits fullscreen. Everything else is folded away (*Show controls*, Media pack, Room photo,
@@ -52,9 +53,9 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
   `js/palette.js`. Show also has **Cut ⏭** (jump to the current scene's `cut` cue, for the on-the-night cut list), a
   **Finale: projected star** checkbox (live-moment fallback) and an fps/draw-time readout.
 - **Performance valves** (only if the fps readout drops on the wall): open the app once as
-  `index.html?perf=portrait,toys,fireworks` (any of the three, or `all`). The choice is saved on the iPad, so the
+  `index.html?perf=portrait,toys,fireworks,tree` (any of the four, or `all`). The choice is saved on the iPad, so the
   home-screen icon keeps it; `?perf=none` turns them off again. `portrait`: s10 family portrait 4,877 → 3,500 lights;
-  `toys`: a third fewer s04 objects per toss wave; `fireworks`: a third fewer s10 shells (details in `js/perf.js`).
+  `toys`: a third fewer s04 objects per toss wave; `fireworks`: a third fewer s10 shells; `tree`: about half the mega-tree lights in every scene (details in `js/perf.js`).
 - **Sky brightness** (WP-19): the night-sky blue is darker by default so the room and the tree stay dark. To try
   another level on the wall, open `index.html?sky=night` (darker), `?sky=black` (stars only) or `?sky=dusk` (the old
   blue); `?sky=dark` is the default. The choice is saved on the iPad.

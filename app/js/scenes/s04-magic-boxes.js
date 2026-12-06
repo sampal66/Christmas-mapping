@@ -4,7 +4,7 @@
 // pop, ears and tails flick out (placeholders shaped for WP-04's "pets rummaging" clips); the faces still light to
 // the music, box 2 releases a jack-in-the-box spring of light; footlights chase (TREATMENT §04). The objects fly on
 // the wall zone (it spans the whole stage), so they can arc over the tree and land anywhere left of the tower.
-import { cueSheet, beatGrid, boxFaces, boxOpen, wrapSweep, footlights, sparkleBurst, twinkleStars, snowfall, glowStroke, additive, clamp, easeInOutSine, easeOutBack, rand,
+import { cueSheet, beatGrid, megaTree, boxFaces, boxOpen, wrapSweep, footlights, sparkleBurst, twinkleStars, snowfall, glowStroke, additive, clamp, easeInOutSine, easeOutBack, rand,
   glowSprite, dot } from '../fx/index.js';
 import { TOYS, TOY_NAMES, drawToy, tossSpec, tossAt, petPeek, boxLid, poof } from '../fx/toys.js';
 import { drawClip, EAR_FADE, preloadClips } from '../fx/clips.js';
@@ -276,7 +276,7 @@ export default {
   duration,
   cues,
   beats,
-  zones: ['wall', ...BOX_ZONES, 'backdrop', 'stage', 'rightStrip'],
+  zones: ['wall', ...BOX_ZONES, 'backdrop', 'stage', 'tree', 'rightStrip'],
   enter() { preloadClips([...Object.values(CLIP_OF), 's04-gandalf-pop', ...GUESTS.map((g) => g.id)]); },
   draw(zoneId, ctx, w, h, t, local, env) {
     const A = easeInOutSine(clamp(local / 2)) * (1 - easeInOutSine(C.prog(local, 'out', duration)));
@@ -320,6 +320,23 @@ export default {
         }
         boxOpen(ctx, w, h, bt, { open: (C.env(local, openCue, C.at(openCue) + 8, 0.6, 3) + 0.6 * fin) * (f.face === 'side' ? 0.7 : 1), color: COLORS[f.box][1], alpha: A * build });
         ctx.restore();
+        break;
+      }
+      case 'tree': {
+        // WP-17: the tree joins the boxes' romp (it was dark): a warm twinkle that brightens as the boxes wake, a
+        // shockwave from the tip down the tree as each box bursts open, candy-cane bars in the busy second sequence,
+        // a heartbeat in the quiet restart, and a climb into the finale with the tip on fire and rings on the beat.
+        const lt = bt - (t - local), Fi = C.at('finale'), Cu = C.at('cut');
+        const shock = (cue) => ({ pattern: 'shockwave', t: local, params: { t0: C.at(cue), u0: 0, k0: 0, speed: 0.6, width: 0.09, life: 2.4 }, colors: [cue === 'box1-open' ? 'rose' : 'gold'] });
+        megaTree(ctx, w, h, lt, { spin: lt * (fin > 0 ? 0.5 : 0.25), alpha: A, rings: 21, size: 1.1, mask: env?.zone?.mask, gain: 0.3, layers: [
+          { pattern: 'twinkle', colors: ['gold', 'snow', 'rose'], alpha: 0.3 + 0.25 * clamp(local / C.at('box1-open')) },
+          shock('box1-open'), shock('box2-open'),
+          { pattern: 'bars', params: { count: 6, twist: 0.4, speed: 0.6 }, colors: ['plum', 'snow', 'cranberry', 'snow'], alpha: 0.8 * C.env(local, C.at('box2-open') + 5, Cu, 1.5, 1) * (0.85 + 0.15 * pulse) },
+          { pattern: 'heartbeat', t: local, params: { period: B.beatLen * 2, floor: 0.2 }, colors: ['rose', 'plum'], alpha: 0.45 * C.env(local, Cu, Fi - 4, 1, 1.5) },
+          { pattern: 'climb', t: local, params: { t0: Fi - 4, dur: 4, count: 3, turns: 2.4 }, colors: ['gold', 'rose', 'snow'], alpha: 1 },
+          { pattern: 'rings', params: { count: 3, speed: -0.5, width: 0.2 }, colors: ['gold', 'cranberry', 'plum', 'snow'], alpha: 0.85 * fin * (0.8 + 0.2 * pulse) },
+          { pattern: 'tipFire', params: { reach: 0.3 }, colors: ['gold', 'candle'], alpha: 0.9 * fin },
+        ] });
         break;
       }
       case 'backdrop': {

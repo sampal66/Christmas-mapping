@@ -1,6 +1,6 @@
 // s01 · La pared despierta (1:00). The mapping "wow": light lines trace the wall, the sideboard top, both boxes
 // and the tree; footlights warm up; snow begins and spills round the corner (TREATMENT §04).
-import { cueSheet, beatGrid, edgeTrace, edgeRunners, snowfall, footlights, sparkleBurst, projectedStar, twinkleStars, boxOpen, easeInOutSine,
+import { cueSheet, beatGrid, megaTree, edgeTrace, edgeRunners, snowfall, footlights, sparkleBurst, projectedStar, twinkleStars, boxOpen, easeInOutSine,
   cloudScatter, cloudSnowflake, cloudStar, formation, renderCloud, sweepColors, clamp } from '../fx/index.js';
 import { BEATMAPS } from './beatmaps.js';
 import { skyBase, outlineOf, from, beatClock, boxFace, BOX_ZONES } from './common.js';
@@ -113,6 +113,10 @@ export default {
         edgeTrace(ctx, w, h, bt, { path: outlineOf(env), progress: trace(8, 9), color: 'pine', alpha: A * settle * (0.85 + 0.15 * pulse) });
         edgeRunners(ctx, w, h, bt, { path: outlineOf(env), count: 3, speed: 0.11, tail: 0.1, color: 'gold', alpha: A * B.steps(local, C.at('trace') + 13, 4) });
         twinkleStars(ctx, w, h, bt, { seed: 61, density: 0.9 * snow, colors: ['snow', 'gold', 'ice'], size: 1.6, alpha: (0.6 + 0.3 * pulse) * A });
+        // WP-17: once traced, the tree wakes as a soft turning mega-tree under the sparkles (no dead spots)
+        megaTree(ctx, w, h, bt, { spin: bt * 0.2, alpha: A * settle * trace(8, 9), size: 1.1, rings: 17, mask: env?.zone?.mask, gain: 0.25, layers: [
+          { pattern: 'twinkle', colors: ['gold', 'snow', 'pine'], alpha: 0.4 + 0.15 * pulse },
+        ] });
         break;
       case 'star':
         projectedStar(ctx, w, h, bt, { alpha: A * (0.85 + 0.15 * bar) * (0.35 * trace(14, 4) + 0.55 * B.steps(local, C.at('welcome'), 3)) });

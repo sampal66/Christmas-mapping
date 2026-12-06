@@ -1,9 +1,9 @@
 // s03 · La estrella se escapa (1:15). The pets decorate (Alaska bossing, Orion grumbling), the narrator tells the
 // tradition, Gandalf bats the star, it bounces off the gift tower and escapes into the sky (TREATMENT §04, SCRIPT §03).
 // The star's motion is star-story.js's drawEscape; the pets (stage.js) act on the SCRIPT §03 cues around it.
-import { cueSheet, loadFonts } from '../fx/index.js';
+import { cueSheet, loadFonts, clamp } from '../fx/index.js';
 import { drawEscape } from './star-story.js';
-import { BOX_ZONES, storyTower, storyAlpha, skyBase } from './common.js';
+import { BOX_ZONES, storyTower, storyTree, storyAlpha, skyBase } from './common.js';
 import { stripFallingStar, pixelAspect } from '../fx/strip.js';
 import { stageLayout, storyChimney, stagePets, drawPets, preloadTracks, talk, look, act } from './stage.js';
 
@@ -52,9 +52,10 @@ export default {
   duration,
   cues,
   story: true,                 // storytelling pace: no beat grid (DESIGN_SYSTEM §06)
-  zones: ['wall', 'star', ...BOX_ZONES, 'rightStrip'],
+  zones: ['wall', 'star', ...BOX_ZONES, 'tree', 'rightStrip'],
   enter() { loadFonts(); preloadTracks(tracks); },
   draw(zoneId, ctx, w, h, t, local, env) {
+    if (storyTree(zoneId, ctx, w, h, t, local, c('out'), duration, env, 1 - clamp((local - c('bat')) / 3))) return;   // WP-17: the tree breathes
     if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration)) {
       stagePets(zoneId, ctx, w, h, t, env, tracks, local, { inAt: c('pets-in'), outAt: c('out'), alpha: storyAlpha(local, c('out'), duration) })?.frames();
       return;
