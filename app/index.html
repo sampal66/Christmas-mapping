@@ -26,6 +26,9 @@
       <button id="hideUI" title="Hide controls (tap top-left corner to bring back)">Hide ✕</button>
     </header>
 
+    <!-- WP-18: one tap plays the show and goes fullscreen, always at the top (scrolling on the iPad exits fullscreen). -->
+    <button id="playBtn" class="start" title="Play the show (and go fullscreen)">▶ Start show</button>
+
     <div class="row seg">
       <button data-mode="calibrate">Calibrate</button>
       <button data-mode="test">Test</button>
@@ -111,16 +114,16 @@
 
     <section id="showTools" hidden>
       <div class="row seg">
-        <button id="playBtn">▶ Play</button>
-        <button id="restartBtn">⟲ Restart</button>
-      </div>
-      <div class="row seg">
         <button id="continueBtn" disabled>Continue ▶▶</button>
         <button id="cutBtn" disabled title="Jump to this scene's cut point (on-the-night cut list)">Cut ⏭</button>
       </div>
-      <div class="row"><span id="timeLabel" class="mono"></span></div>
+      <div class="row"><span id="timeLabel" class="mono"></span> <span class="hint" id="sceneLabel"></span></div>
+      <details id="showMore" class="fold">
+      <summary>Show controls</summary>
+      <div class="row seg">
+        <button id="restartBtn">⟲ Restart</button>
+      </div>
       <input type="range" id="seekBar" min="0" max="1" step="0.001" value="0">
-      <div class="hint" id="sceneLabel"></div>
       <select id="sceneSelect"></select>
       <label class="chk"><input type="checkbox" id="projStar"> Finale: projected star (real star didn't go on)</label>
       <label class="chk"><input type="checkbox" id="autoHide" checked> Hide these controls when the show plays (tap the top-left corner to bring them back)</label>
@@ -133,9 +136,10 @@
       <p class="hint">Run the sync test and move the slider until the flash and the beep happen together.</p>
       <div class="hint" id="musicName">No music: silent clock</div>
       <p class="hint">Music comes from <code>master-mix</code> in the Media pack below.</p>
+      </details>
     </section>
 
-    <details id="mediaPack">
+    <details id="mediaPack" class="fold">
       <summary>Media pack</summary>
       <p class="hint">Private files stay on this iPad only. Each file is saved under its name without the
         extension. Expected names: <code>master-mix</code>, <code>photo-1</code>…<code>photo-6</code>,
@@ -145,7 +149,7 @@
       <div class="hint" id="mediaStatus"></div>
     </details>
 
-    <details>
+    <details id="photoPane" class="fold">
       <summary>Room photo preview</summary>
       <p class="hint">Show a photo of the wall behind the zones (stays on this device only).</p>
       <input type="file" id="photoFile" accept="image/*">
@@ -155,7 +159,7 @@
       </div>
     </details>
 
-    <details>
+    <details id="layoutPane" class="fold">
       <summary>Layout file</summary>
       <div class="row">
         <button id="exportBtn">Export</button>
@@ -165,11 +169,14 @@
       <a class="filebtn" id="beatsLink" href="beats.html">Beat tap tool (fix beat maps by ear) →</a>
     </details>
 
-    <div class="row">
-      <button id="fullscreenBtn">Fullscreen</button>
-    </div>
-    <label class="chk"><input type="checkbox" id="fillScreen" checked> Fill the whole screen (no black bands; recalibrate after changing)</label>
-    <p class="hint">Calibrate in fullscreen, as the show plays: leaving fullscreen changes the screen size and shifts the zones.</p>
+    <details id="screenPane" class="fold">
+      <summary>Screen</summary>
+      <div class="row">
+        <button id="fullscreenBtn">Fullscreen</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="fillScreen" checked> Fill the whole screen (no black bands; recalibrate after changing)</label>
+      <p class="hint">Calibrate in fullscreen, as the show plays: leaving fullscreen changes the screen size and shifts the zones.</p>
+    </details>
   </aside>
 
   <script type="module" src="js/main.js"></script>

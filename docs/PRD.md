@@ -57,7 +57,7 @@ Deliver a reliable, delightful, baby-safe show on Dec 24 that:
 | M2 | Editable polygon outline (mask) for the tree; occlusion so light doesn't spill onto objects | Must | ✅ v0 |
 | M3 | Calibrate / Test / Demo modes; arrow nudging; auto-save on the device; JSON export/import | Must | ✅ v0; ✅ guided calibration from the survey (corrections kept as offsets), show-night quick re-check (WP-09b) |
 | M4 | Room-photo preview (photo stays on the device) | Should | ✅ v0 |
-| M5 | **Show timeline** synced to one master audio track; play / pause / seek / restart | Must | ✅ WP-01 |
+| M5 | **Show timeline** synced to one master audio track; play / pause / seek / restart | Must | ✅ WP-01; one-tap Start show + fullscreen WP-18 |
 | M6 | **Audio-delay slider** to compensate Bluetooth soundbar lag (+ beep/flash sync test) | Must | ✅ WP-01 |
 | M7 | **Hold points**: the show waits (looping) until the operator taps (live star moment) | Must | ✅ WP-01 |
 | M8 | **Media pack**: load personal photos and narration from the iPad's Files app, stored locally | Must | ✅ WP-02 |
@@ -140,6 +140,7 @@ Target ≈12 min (agreed range 10–15). The beat sheet, live-moment plan and cu
 | Tree too bright or green | Tree lights off until the finale; the flocked tips take colour well. |
 
 ## Changelog
+- **2026-12-06** — WP-18: M5 one-tap Start show.
 - **2026-12-06** — Safety: balanced firework sounds allowed in the s10 finale (owner decision).
 - **2026-12-06** — WP-09b: M3 status (guided calibration, quick re-check).
 - **2026-11-22** — WP-09a: M12 status (guided Setup on the Room model page).

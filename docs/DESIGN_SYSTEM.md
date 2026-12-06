@@ -184,8 +184,10 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - System font, 15 px. Touch targets ≥ 40 px; calibration handles 56 px.
 - Each zone has an ID colour (see `app/js/layout.js`), used for its calibration grid and handles.
 - The UI must be hideable (Hide ✕, top-left corner to restore), because whatever is on screen is projected.
+- **Show night (WP-18):** one big **Start show** button (≥ 64 px) first in the panel: plays + fullscreen in one tap. Everything else is in folding sections (closed by default) so the panel never needs a scroll, which would exit fullscreen on the iPad.
 
 ## Changelog
+- **2026-12-06** — §10: Start show button + folded panel (WP-18).
 - **2026-12-06** — §06/§08: real, balanced firework sounds allowed in the s10 finale only (owner decision); flash limit unchanged.
 - **2026-11-18** — WP-08b: §09 media-pack audio files (`master-mix`, `music-box-loop`).
 - **2026-11-18** — §09: clips are stacked alpha (owner: no black boxes).

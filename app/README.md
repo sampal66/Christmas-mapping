@@ -21,7 +21,11 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
     (tripod knocked), shift it all back with the arrows; if one zone is off, redo that step in Guided.
 - **Test**: grid / full white / per-zone colours, for checking coverage and light spill.
 - **Demo**: placeholder effects (snow, stars, tree colour waves, gift boxes, edge chase, star glow) to prove the pipeline.
-- **Show**: Play/Pause, Restart, seek bar, jump to scene, **Continue** (releases a hold point), **Bluetooth audio
+- **Show night (WP-18):** open the app in a **Safari tab** (the home-screen icon can't go fullscreen) and tap the big
+  **▶ Start show** at the top of the panel: one tap plays the show (from any mode) and goes fullscreen. Don't scroll
+  the page: a swipe exits fullscreen. Everything else is folded away (*Show controls*, Media pack, Room photo,
+  Layout file, Screen); the folds remember how you left them.
+- **Show**: Start show/Pause, Continue + Cut (always visible), and under *Show controls*: Restart, seek bar, jump to scene, **Continue** (releases a hold point), **Bluetooth audio
   delay** slider with a **sync test** (beep + flash once a second: move the slider until they match), and
   music from `master-mix` in the media pack (silent clock when it's missing). **Play hides the controls** (the iPad
   mirrors to the projector, so the panel would be on the wall); tap the top-left corner to bring them back, or untick

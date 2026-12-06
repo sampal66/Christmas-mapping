@@ -78,7 +78,7 @@ export function guidedSteps(layout) {
   add({ id: 'tree', zone: 'tree', title: 'Tree outline', handles: (z) => [...maskTopDown(z), move],
     tip: 'Start at the tip and work down: each point onto the edge of the real branches. Keep the outline just inside the tree.' });
   add({ id: 'star', zone: 'star', title: 'Star on the topper', handles: () => [move, ...corners()], preview: 'star',
-    tip: 'Centre the projected star on the real gold topper (not on its shadow on the wall). Use the corners to size it to the topper.' });
+    tip: 'Put the crosshair on the middle of the GOLD topper. Ignore any dark cut-out star behind it and the topper\'s shadow on the wall. Then use the corners to size the star to the topper.' });
   // Each gift box is one object (owner): front + side share their near vertical edge, so six points and one move.
   for (const [b, what] of [['box2', 'Big gift box'], ['box1', 'Small gift box']]) {
     const tip = b === 'box1'
@@ -108,7 +108,7 @@ export function zoneHelp(id) {
     backdrop: 'The wall above the sideboard, from its left end to the right corner: the dogs walk here and the gift tower stands in it. Its bottom edge is the dogs\' floor: put it exactly on the front edge of the sideboard top. Top edge at the ceiling.',
     stage: 'The sideboard\'s front (drawers): only a thin footlight strip. Top edge on the front edge of the sideboard top. It is usually off (below the picture).',
     tree: 'The Christmas tree itself, lit with colour waves; it is blacked out from the wall behind it. Use Edit outline: points on the outer edge of the branches, from the tip down, just inside the tree so no light spills onto the wall.',
-    star: 'The gold topper: the star escapes from here and comes back here. Centre it on the real topper (not on its shadow on the wall) and size it to the topper.',
+    star: 'The gold topper: the star escapes from here and comes back here. Aim at the GOLD topper, not a dark cut-out star behind it or its shadow on the wall; crosshair on its middle, then size it to the topper.',
     rightStrip: 'The strip of the right wall next to the corner: snow, the falling star, stockings. Corners on the clean part above the table, clear of the sconce.',
     shadow: 'Where the tree\'s shadow falls on the wall. Nothing is ever drawn here: it only keeps the dogs out of it. Trace the real shadow (Test → White makes it easy to see).',
     starShadow: 'Where the topper\'s shadow falls on the wall. Nothing is drawn here. Trace the real shadow.',

@@ -40,7 +40,7 @@
 | WP-16b | Story-scene frame rate: 21–22 fps seen on the wall in s03 (clip keying on the CPU, re-seeks) → the frozen Connor | WP-16 | ⚪ needs brief | — | M1, C2 |
 | WP-17 | [Tree + gift-box light show with action and emotion; the tree never dark in story scenes](work-packages/WP-17-tree-and-boxes-light-show.md) (owner notes 3, 12; 0 credits) | WP-19 | ⚪ waiting (WP-19) | — | C1 |
 | WP-17b | [Finale pyrotechnics + real, balanced firework sounds](work-packages/WP-17b-finale-pyro-sound.md) (owner note 3; ≤ 400 credits, sfx list approved before generating) | WP-17 | ⚪ waiting (WP-17) | — | C1, C5 |
-| WP-18 | [Show-night controls: one "Start show" (play + fullscreen) at the top, sections collapsed; Guided star hint](work-packages/WP-18-show-night-controls.md) (notes 1, 7; 0 credits) | WP-09b | 🟢 ready | — | M3, M5, M6 |
+| WP-18 | [Show-night controls: one "Start show" (play + fullscreen) at the top, sections collapsed; Guided star hint](work-packages/WP-18-show-night-controls.md) (notes 1, 7; 0 credits) | WP-09b | 🟡 built, in the combined review PR | `claude/modest-noether-2ildda` | M3, M5, M6 |
 | WP-19 | [Wall-true rendering: `precheck --layout`, per-zone pixel aspect, s04 rectangle, darker sky](work-packages/WP-19-wall-true-rendering.md) (notes 8–11; 0 credits; owner sends the exported layout) | WP-09b + owner layout file | 🟢 ready (needs the layout file) | — | C1 |
 | WP-20 | [Gift boxes as live stages: pets in windows/door/faces; ends the s07 tower crowding](work-packages/WP-20-boxes-as-stages.md) (notes 4, 8; 0 credits, optional window-peek clips ≈ 9.2k only if approved) | WP-19 | ⚪ waiting (WP-19) | — | C1, C2 |
 | WP-21 | [s05 Mickey as a 1928 cartoon on an old film screen](work-packages/WP-21-mickey-1928.md) (note 5; 0 credits, drawn in code) | — | 🟢 ready | — | C2, C3 |
@@ -49,7 +49,7 @@
 
 Status keys: 🟢 ready to start · 🔵 in progress · 🟡 in review (PR open) · ✅ done · ⚪ waiting on a dependency · ⏸️ deferred
 
-**Recommended order (2026-12-06, awaiting owner approval):** WP-18 → WP-19 → WP-20 → WP-22, and WP-17 → WP-17b after WP-19; WP-21 alongside any of them (own files); WP-09 checklist right after WP-18, final dress rehearsal after the last visual WP. Why: WP-18 unblocks clean rehearsals now; WP-19 makes the pre-check and the wall agree, which WP-20/WP-17 rely on. **Shared files:** WP-20 and WP-22 both edit `scenes/stage.js`; WP-17 and WP-17b both edit s10; every WP bumps `sw.js` (the PR merging second merges main and takes VERSION = max + 1). WP-16b (fps) and WP-07 (MP4) stay open as gap-fillers.
+**Order approved by the owner (2026-12-06; WP-17b ≤ 400 credits OK, no window-peek clips; one session builds them in order on `claude/modest-noether-2ildda`, owner reviews snapshots before merging):** WP-18 → WP-19 → WP-20 → WP-22, and WP-17 → WP-17b after WP-19; WP-21 alongside any of them (own files); WP-09 checklist right after WP-18, final dress rehearsal after the last visual WP. Why: WP-18 unblocks clean rehearsals now; WP-19 makes the pre-check and the wall agree, which WP-20/WP-17 rely on. **Shared files:** WP-20 and WP-22 both edit `scenes/stage.js`; WP-17 and WP-17b both edit s10; every WP bumps `sw.js` (the PR merging second merges main and takes VERSION = max + 1). WP-16b (fps) and WP-07 (MP4) stay open as gap-fillers.
 **Earlier order (2026-11-19, Recommended package of [WP-12-review-and-proposals](work-packages/WP-12-review-and-proposals.md) approved): WP-14a → WP-14b → WP-15, with WP-13a → WP-13b alongside (different files; merge each before the next starts) → WP-09 on the wall (~Nov 27).**
 **Earlier order (2026-11-17): WP-06 ✅ → WP-11 → WP-04 → WP-08** (WP-11b ✅, WP-11c ✅) (script and voices fix shot content and timings, so the
 character clips are made once at the right length; WP-08 needs both). **Owner notes (2026-11-17):** s04 box chaos and the s05 Mickey star figure → WP-11 (also audits every built scene against TREATMENT §04). WP-09 runs when the projector arrives (~Nov 27); WP-07 fills any gap.
@@ -70,6 +70,9 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 ## Handoff log
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
+
+- **2026-12-06 · WP-18** — 0 credits. `#playBtn` is now the big **▶ Start show** first in the panel (any mode → Show, plays, fullscreen in the same tap); Continue/Cut stay visible; the rest folds (`details.fold`, open state in `christmas-mapping.ui.v1`); `overscroll-behavior` stops page bounce. Guided/re-check star tips: aim at the gold topper, not the dark cut-out (crosshair was already there). sw.js v39. Smoke PASS (new: Start show at top, no panel overflow, fullscreen requested in the tap).
+  Gotcha: smoke opens folds with `openFold(id)` (a summary click toggles, and folds remember their state across reloads).
 
 - **2026-12-06 · Planning (owner wall notes 1–12)** — 0 credits (23,765 left; resets 2026-12-18). WP-09b ✅. Briefs: WP-18, WP-19, WP-20, WP-17 (written), WP-17b, WP-21, WP-22, WP-09 checklist. Order above, awaiting owner approval.
   Decision recorded: real, balanced firework sounds in s10 only (AGENTS §06, DESIGN_SYSTEM §06/§08, PRD safety); flash limit unchanged.
