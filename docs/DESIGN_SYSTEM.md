@@ -88,7 +88,7 @@ sparkles) are drawn in code, not in the clip.
 | **Alaska** (pomsky) | blonde/cream `#E8C890` fluff, like a giant Pomeranian, brown eyes, curled plume tail | overexcited boss: bouncy, points, gives orders, tail always wagging |
 | **Orion** (tabby cat) | brown tabby stripes, yellow-green eyes `#C8D86A`, lip lifted on one side (missing tooth) | grumpy but lovable: slow blinks, eye-rolls, secretly helps |
 | **Gandalf** (Russian Blue, the youngest) | sleek grey `#8C96A3`, big ears, huge yellow-green eyes | most playful mischief-maker: pounces, bats the star, zoomies |
-| **Mickey (1928)** | *Steamboat Willie* design only: black and white, no gloves, pie-cut eyes | whistles the clue (*Steamboat Bill*, 1910, PD) in s05; appears in a small "old film" frame (static vignette and scratches, **no flicker**) |
+| **Mickey (1928)** | *Steamboat Willie* design only: black and white, no gloves, pie-cut eyes | whistles the clue (*Steamboat Bill*, 1910, PD) in s05; appears in a small "old film" frame (static vignette and scratches, **no flicker**); since WP-21 drawn in code as a 1928 cartoon on that screen (charcoal "black" with a cream rim, warm-grey screen, pose at 12 fps), never as a sheet of stars |
 | **Pooh (Shepard)** | E.H. Shepard book illustration style: no red shirt, pencil-and-wash look | floats up on his balloon (as in the 1926 book) with the star stuck in his honey pot (s07) |
 
 - **Not allowed:** modern Disney Mickey (gloves, colour), Disney's red-shirt Pooh, Paddington, or any other
@@ -187,6 +187,7 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - **Show night (WP-18):** one big **Start show** button (≥ 64 px) first in the panel: plays + fullscreen in one tap. Everything else is in folding sections (closed by default) so the panel never needs a scroll, which would exit fullscreen on the iPad.
 
 ## Changelog
+- **2026-12-06** — §05: s05 Mickey is a 1928 cartoon drawn in code on the old-film screen, not a star swarm (owner; WP-21).
 - **2026-12-06** — §10: Start show button + folded panel (WP-18).
 - **2026-12-06** — §06/§08: real, balanced firework sounds allowed in the s10 finale only (owner decision); flash limit unchanged.
 - **2026-11-18** — WP-08b: §09 media-pack audio files (`master-mix`, `music-box-loop`).

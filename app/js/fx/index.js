@@ -17,7 +17,7 @@ export * from './atlas.js';
 export * from './cosmos.js';
 export * from './stars.js';
 export * from './toys.js';
-export * from './mickey-stars.js';
+export * from './mickey-film.js';
 export * from './portrait-swarm.js';
 export * from './pet-portraits.js';
 export * from './cow-portrait.js';

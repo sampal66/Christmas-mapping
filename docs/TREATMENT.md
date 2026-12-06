@@ -99,6 +99,9 @@ dialogue in s03, s05, s07 and s10 (the "Narration" column lists the narrator onl
   s05: at `mickey-in` the film frame, a flat screen of drones, flies apart into a **3D drone-swarm Mickey** (solid
   volumes: sphere head, thick ears, tube limbs; owner: drone-show depth), who whistles with notes, then points up
   while a few drones drift up from his fingertip into the sky (owner: subtle), gone by `mickey-out`. s06 pets as star figures: built in WP-11b (see below).
+  **WP-21 (owner, 2026-12-06: the star sheet looked bad):** s05 Mickey is now a 1928 cartoon drawn in code on the
+  old-film screen: the screen irises open, he walks in and whistles (notes in the film's ink), winds up and points;
+  one bright star leaves his fingertip and rises out of the film into the sky, then the screen irises shut.
 - **s06 pets as star figures (WP-11b):** in each calm pause, after the stars have formed, a few drones peel off the
   constellation and re-form beside it, in the open sky right of the figures, as that pet: a small **3D drone swarm** with depth
   (owner: no dotted outlines; smaller than the constellations). Drones are small and crisp in the pet's own colour, with sky
@@ -244,6 +247,7 @@ effects, held to the quality bar above. **First, a style test before committing:
 sheet plus one 5 s clip on black, judged on the real projector or the TV.
 
 ## Changelog
+- **2026-12-06** — WP-21: s05 Mickey as a 1928 film cartoon (drawn in code).
 - **2026-11-18** — WP-04: model sheets + s04 clips log under §09.
 - **2026-11-17** — WP-11b: s06 pet star figures built as 3D drone swarms (owner review); atlas art now *Urania's Mirror* (WP-11c) (note under §04).
 - **2026-11-17** — WP-11: s04 box chaos and the s05 star Mickey built; audit → WP-11b (s06 pet star figures).

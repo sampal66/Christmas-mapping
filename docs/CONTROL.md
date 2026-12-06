@@ -40,10 +40,10 @@
 | WP-16b | Story-scene frame rate: 21–22 fps seen on the wall in s03 (clip keying on the CPU, re-seeks) → the frozen Connor | WP-16 | ⚪ needs brief | — | M1, C2 |
 | WP-17 | [Tree + gift-box light show with action and emotion; the tree never dark in story scenes](work-packages/WP-17-tree-and-boxes-light-show.md) (owner notes 3, 12; 0 credits) | WP-19 | ⚪ waiting (WP-19) | — | C1 |
 | WP-17b | [Finale pyrotechnics + real, balanced firework sounds](work-packages/WP-17b-finale-pyro-sound.md) (owner note 3; ≤ 400 credits, sfx list approved before generating) | WP-17 | ⚪ waiting (WP-17) | — | C1, C5 |
-| WP-18 | [Show-night controls: one "Start show" (play + fullscreen) at the top, sections collapsed; Guided star hint](work-packages/WP-18-show-night-controls.md) (notes 1, 7; 0 credits) | WP-09b | 🟡 built, in the combined review PR | `claude/modest-noether-2ildda` | M3, M5, M6 |
+| WP-18 | [Show-night controls: one "Start show" (play + fullscreen) at the top, sections collapsed; Guided star hint](work-packages/WP-18-show-night-controls.md) (notes 1, 7; 0 credits) | WP-09b | 🟡 built, in the combined review PR #32 | `claude/modest-noether-2ildda` | M3, M5, M6 |
 | WP-19 | [Wall-true rendering: `precheck --layout`, per-zone pixel aspect, s04 rectangle, darker sky](work-packages/WP-19-wall-true-rendering.md) (notes 8–11; 0 credits; owner sends the exported layout) | WP-09b + owner layout file | 🟢 ready (needs the layout file) | — | C1 |
 | WP-20 | [Gift boxes as live stages: pets in windows/door/faces; ends the s07 tower crowding](work-packages/WP-20-boxes-as-stages.md) (notes 4, 8; 0 credits, optional window-peek clips ≈ 9.2k only if approved) | WP-19 | ⚪ waiting (WP-19) | — | C1, C2 |
-| WP-21 | [s05 Mickey as a 1928 cartoon on an old film screen](work-packages/WP-21-mickey-1928.md) (note 5; 0 credits, drawn in code) | — | 🟢 ready | — | C2, C3 |
+| WP-21 | [s05 Mickey as a 1928 cartoon on an old film screen](work-packages/WP-21-mickey-1928.md) (note 5; 0 credits, drawn in code) | — | 🟡 built, in the combined review PR #32 | `claude/modest-noether-2ildda` | C2, C3 |
 | WP-22 | [Star transitions: varied and natural in a night sky (no repeated swirl, no galaxy shapes)](work-packages/WP-22-star-transitions.md) (note 6; 0 credits) | WP-20 | ⚪ waiting (WP-20) | — | C1, C2 |
 | WP-09 | [Rehearsal checklist](work-packages/WP-09-rehearsal-checklist.md): focus on the topper + keystone off, Safari tab, quick re-check, sound level; perf valves if fps drops (`?perf=portrait,toys,fireworks`) | WP-18 | ⚪ waiting (WP-18); re-run after the last visual WP | — | success metrics |
 
@@ -72,6 +72,8 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
 
 - **2026-12-06 · WP-18** — 0 credits. `#playBtn` is now the big **▶ Start show** first in the panel (any mode → Show, plays, fullscreen in the same tap); Continue/Cut stay visible; the rest folds (`details.fold`, open state in `christmas-mapping.ui.v1`); `overscroll-behavior` stops page bounce. Guided/re-check star tips: aim at the gold topper, not the dark cut-out (crosshair was already there). sw.js v39. Smoke PASS (new: Start show at top, no panel overflow, fullscreen requested in the tap).
+- **2026-12-06 · WP-21** — 0 credits. `fx/mickey-film.js` replaces `mickey-stars.js`: a 1928 Mickey rig drawn in code (charcoal ink + cream rim, cream face mask, pie-cut eyes, bare hands, two-button shorts, hose limbs, tail) on a warm-grey film screen (iris open/shut, 12 fps pose steps, dust/scratches, no flicker: ≤ 1.5 % lamp breath). Same `MICKEY_TIMING.point`, so the pets' look-ups are unchanged; one star rises from his fingertip into the sky. The screen clamps inside the backdrop zone (size 0.21). sw.js SHELL updated.
+  Gotcha: the screen sits between the tree and the tower on the default layout; check it on the owner's layout in WP-19.
   Gotcha: smoke opens folds with `openFold(id)` (a summary click toggles, and folds remember their state across reloads).
 
 - **2026-12-06 · Planning (owner wall notes 1–12)** — 0 credits (23,765 left; resets 2026-12-18). WP-09b ✅. Briefs: WP-18, WP-19, WP-20, WP-17 (written), WP-17b, WP-21, WP-22, WP-09 checklist. Order above, awaiting owner approval.

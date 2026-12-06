@@ -53,7 +53,7 @@ const SHELL = [
   'js/fx/strip.js',
   'js/fx/stars.js',
   'js/fx/toys.js',
-  'js/fx/mickey-stars.js',
+  'js/fx/mickey-film.js',
   'js/fx/portrait-swarm.js',
   'js/fx/pet-portraits.js',
   'js/fx/cow-portrait.js',
