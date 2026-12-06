@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Status** | v1 (2026-11-18) |
+| **Status** | v2 (2026-12-06) |
 | **Related** | [STAGE_SURVEY](STAGE_SURVEY.md) · [DESIGN_SYSTEM §07 zones](DESIGN_SYSTEM.md) |
 
 ## 01 · The two boxes
@@ -14,9 +14,9 @@
 | Box | Size (W × D × H) | Where it sits | Zones it carries |
 |---|---|---|---|
 | **Big box** (`box2`, bottom) | **40 × 40 × 40 cm** cube | On the sideboard, its back against the wall, its left edge **1.55 m** from the left end of the main wall (the doorway jamb); right edge ≈ 15 cm from the right corner | front face + left side face |
-| **Small box** (`box1`, top) | **30 × 30 × 30 cm** cube | Centred on top of the big box: 5 cm in from the big box's left, right and back edges (base 1.19 m above the floor) | front face + left side face; its top is where the cats sit |
+| **Small box** (`box1`, top) | **35 × 35 × 35 cm** cube | Centred on top of the big box: 2.5 cm in from the big box's left, right and back edges (if it sits off-centre on the real stack, Guided calibration fits its faces) (base 1.19 m above the floor) | front face + left side face; its top is where the cats sit |
 
-Top of the tower: 0.79 m (sideboard) + 0.40 m + 0.30 m = **1.49 m** above the floor.
+Top of the tower: 0.79 m (sideboard) + 0.40 m + 0.35 m = **1.54 m** above the floor.
 
 ## 02 · Build notes
 
@@ -39,4 +39,5 @@ wall (WP-09). Note: the stage survey found the big box's right shoulder slightly
 when the projector arrives.
 
 ## Changelog
+- **2026-12-06** — v2: the built boxes are 40 cm and 35 cm (owner); small box 35 cm, tower top 1.54 m (WP-09b).
 - **2026-11-18** — v1: sizes and placement from the stage model; build notes for the owner's white-cardboard boxes.

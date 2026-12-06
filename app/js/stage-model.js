@@ -12,11 +12,11 @@ export const STAGE_MODEL = {
   // Tree: cone around a vertical axis. The tip is the bare top; the star sits on it.
   tree: { x: 0.55, y: 0.45, baseZ: 0.15, tipZ: 1.80, radius: 0.50 },
   star: { size: 0.25, topZ: 2.03 },
-  // Planned white gift boxes (not bought yet), stacked as a gift tower (owner, 2026-11-17): the big box on the
-  // sideboard, the small one centred on top. z0 = the box's base height (default: the sideboard top).
+  // White gift boxes, built (owner, 2026-12-06: 40 cm and 35 cm cubes), stacked as a gift tower: the big box on the
+  // sideboard, the small one centred on top (it may sit back-right on the real stack: Guided calibration fixes that). z0 = the box's base height (default: the sideboard top).
   // From the projector (left, 1.45 m up) each box shows its front and its left side; the tops are slivers.
   boxes: [
-    { id: 'box1', x0: 1.60, y0: 0.05, z0: 1.19, size: 0.30 },
+    { id: 'box1', x0: 1.575, y0: 0.025, z0: 1.19, size: 0.35 },
     { id: 'box2', x0: 1.55, y0: 0.00, size: 0.40 },
   ],
   // Things that stay on the sideboard top during the show (plant, letter board, figurine…), filled in by the survey

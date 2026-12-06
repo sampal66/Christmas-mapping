@@ -1,5 +1,6 @@
 // Room model page: shows the spatial model from three sides, what the projector covers, and pushes
 // model-generated zones into the Mapper. Drawing is plain Canvas 2D; no state leaves the device.
+import { applyOffsets, loadOffsets } from './guided.js';
 import { layoutFromModel, coverage, projectorCamera, project, requiredThrowRatio, shadows, spanAt } from './stage-model.js';
 import { loadModel, saveModel, clearModel } from './model-store.js';
 import { initSetup, refreshSetup } from './setup-view.js';
@@ -220,8 +221,9 @@ function render() {
 }
 
 $('useBtn').addEventListener('click', () => {
-  if (!confirm('Replace the Mapper calibration with zones generated from this model?')) return;
-  const layout = layoutFromModel(model);
+  if (!confirm('Replace the Mapper calibration with zones generated from this model? Hand corrections from Guided calibration are kept.')) return;
+  // WP-09b: the hand corrections are offsets over the model, so a re-measure keeps them ("Reset zone" drops them).
+  const layout = applyOffsets(layoutFromModel(model), loadOffsets());
   try {
     const old = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null');
     layout.audioOffsetMs = old?.audioOffsetMs ?? 0;

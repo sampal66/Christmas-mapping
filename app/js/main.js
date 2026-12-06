@@ -8,6 +8,9 @@ import { skyBase, SKY_ZONES } from './scenes/common.js';
 import * as media from './media.js';
 import { clipsFrame } from './fx/clips.js';
 import { IdleMusic } from './idle-music.js';
+import { loadOffsets, saveOffsets, applyOffsets, recordOffset, guidedSteps, drawGuidedZone, drawRecheck, layoutMargins,
+  PREVIEWS, previewTime } from './guided.js';
+import { loadModel } from './model-store.js';
 
 const STORAGE_KEY = 'christmas-mapping.layout.v1';
 
@@ -19,6 +22,13 @@ let selectedId = 'wall';
 let editMask = false;
 let activeHandle = null;         // { zoneId, kind: 'corner'|'mask'|'move', index }
 let nudgeStep = 2;
+// Guided calibration (WP-09b): { steps, i, hi (active handle in the step), preview (show time) } or null; recheck =
+// the show-night corner check. Hand corrections are kept as offsets over the model layout (guided.js).
+let guided = null;
+let recheck = false;
+let offsets = loadOffsets();
+let modelBase = null;            // the survey model's layout, without hand corrections (built on first use)
+const baseLayout = () => (modelBase ||= defaultLayout());
 const t0 = performance.now();
 
 // show state
@@ -134,6 +144,7 @@ function toStage(e) {
 function renderHandles() {
   handlesLayer.innerHTML = '';
   if (mode !== 'calibrate') return;
+  if (recheck || guided?.preview != null) return;
   const z = zoneById(selectedId);
   if (!z) return;
   const add = (x, y, kind, index, cls) => {
@@ -145,7 +156,15 @@ function renderHandles() {
     el.dataset.kind = kind; el.dataset.index = index;
     handlesLayer.appendChild(el);
   };
-  if (editMask && z.mask) {
+  const step = guided && guided.steps[guided.i];
+  if (step) {
+    for (const h of step.handles(z)) {
+      if (h.kind === 'corner') add(...z.quad[h.index], 'corner', h.index, '');
+      else if (h.kind === 'mask') add(...unitToStage(z.quad, ...z.mask[h.index]), 'mask', h.index, 'small');
+      else add(z.quad.reduce((a, p) => a + p[0], 0) / 4, z.quad.reduce((a, p) => a + p[1], 0) / 4, 'move', 0, 'move');
+    }
+    updateGuidedPoint();
+  } else if (editMask && z.mask) {
     z.mask.forEach(([u, v], i) => { const [x, y] = unitToStage(z.quad, u, v); add(x, y, 'mask', i, 'small'); });
   } else {
     z.quad.forEach(([x, y], i) => add(x, y, 'corner', i, ''));
@@ -172,7 +191,13 @@ handlesLayer.addEventListener('pointermove', (e) => {
   moveActive(toStage(e), dragStart);
 });
 
-handlesLayer.addEventListener('pointerup', () => { dragStart = null; save(); });
+handlesLayer.addEventListener('pointerup', () => { if (dragStart && activeHandle) edited(activeHandle.zoneId); dragStart = null; save(); });
+
+// Every hand edit is also kept as an offset over the survey model, so "Use in Mapper" after a re-measure keeps it.
+function edited(zoneId) {
+  const base = baseLayout().zones.find((z) => z.id === zoneId);
+  if (base) recordOffset(offsets, base, zoneById(zoneId));
+}
 
 function moveActive([x, y], start) {
   const z = zoneById(activeHandle.zoneId);
@@ -202,6 +227,7 @@ function nudge(dx, dy) {
     const [u, v] = stageToUnit(z.quad, x + dx * nudgeStep, y + dy * nudgeStep);
     z.mask[activeHandle.index] = [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))];
   }
+  edited(z.id);
   applyTransforms(); save();
 }
 
@@ -239,9 +265,24 @@ function frame(now) {
   for (const z of layout.zones) {
     if (z.hidden) continue;
     const { ctx } = views.get(z.id);
-    // Occluders (tree shadow, obstacles) only steer the layout: nothing is drawn in them outside Calibrate.
-    if (z.occluder && mode !== 'calibrate') { ctx.clearRect(0, 0, z.res[0], z.res[1]); continue; }
     const [w, h] = z.res;
+    // Guided calibration: only the current step's zone, as a high-contrast outline; the quick re-check: markers only.
+    if (mode === 'calibrate' && (guided || recheck)) {
+      ctx.clearRect(0, 0, w, h);
+      const step = guided?.steps[guided.i];
+      if (recheck) drawRecheck(ctx, w, h, z, t);
+      else if (step && step.zone === z.id) drawGuidedZone(ctx, w, h, z, step, t);
+      continue;
+    }
+    // Occluders (tree shadow, obstacles) only steer the layout: nothing is drawn in them outside Calibrate (the
+    // guided scene preview outlines them in red so the owner can see the dogs stand clear).
+    if (z.occluder && mode !== 'calibrate') {
+      ctx.clearRect(0, 0, w, h);
+      if (guided?.preview != null && z.mask) {
+        maskPath(ctx, z); ctx.setLineDash([24, 16]); ctx.strokeStyle = '#ff5c6c'; ctx.lineWidth = 5; ctx.stroke(); ctx.setLineDash([]);
+      }
+      continue;
+    }
     ctx.clearRect(0, 0, w, h);
     ctx.save();
     if (z.mask) { maskPath(ctx, z); ctx.clip(); }
@@ -301,7 +342,12 @@ function stopShow() {
 async function togglePlay() {
   if (syncTest) toggleSync(false);
   if (clock.playing) { clock.pause(); }
-  else { if (!started) { timeline.reset(); clock.seek(0); started = true; } await clock.play(); }
+  else {
+    if (!started) { timeline.reset(); clock.seek(0); started = true; }
+    // The iPad mirrors to the projector: the panel would be on the wall (first test: on the right wall).
+    if (autoHide()) toggleUI(false);
+    await clock.play();
+  }
   updateShowUI(clock.showTime);
 }
 
@@ -346,15 +392,22 @@ function updateShowUI(st = 0) {
 // Live-moment fallback (TREATMENT §05): project the star in the finale if the real one couldn't go on.
 const SHOW_KEY = 'christmas-mapping.show.v1';
 const finale = scenes.find((s) => s.options && 'projectedStar' in s.options);
+function showOptions() {
+  try { return JSON.parse(localStorage.getItem(SHOW_KEY) || '{}') || {}; } catch { return {}; }
+}
+function saveShowOption(k, v) {
+  try { localStorage.setItem(SHOW_KEY, JSON.stringify({ ...showOptions(), [k]: v })); } catch { /* private mode: not persisted */ }
+}
 function setProjectedStar(on) {
   if (finale) finale.options.projectedStar = !!on;
-  try { localStorage.setItem(SHOW_KEY, JSON.stringify({ projectedStar: !!on })); } catch { /* private mode: not persisted */ }
+  saveShowOption('projectedStar', !!on);
 }
+const autoHide = () => showOptions().autoHide !== false;
 function loadShowOptions() {
-  let on = false;
-  try { on = !!JSON.parse(localStorage.getItem(SHOW_KEY) || '{}').projectedStar; } catch { /* ignore */ }
-  if (finale) finale.options.projectedStar = on;
-  $('projStar').checked = on;
+  const o = showOptions();
+  if (finale) finale.options.projectedStar = !!o.projectedStar;
+  $('projStar').checked = !!o.projectedStar;
+  $('autoHide').checked = o.autoHide !== false;
 }
 
 let seeking = false;
@@ -372,6 +425,7 @@ $('restartBtn').addEventListener('click', () => { const wasPlaying = clock.playi
 $('continueBtn').addEventListener('click', continueHold);
 $('cutBtn').addEventListener('click', jumpToCut);
 $('projStar').addEventListener('change', (e) => { setProjectedStar(e.target.checked); });
+$('autoHide').addEventListener('change', (e) => { saveShowOption('autoHide', e.target.checked); });
 $('syncBtn').addEventListener('click', () => toggleSync());
 $('sceneSelect').addEventListener('change', (e) => { if (e.target.value !== '') jumpTo(Number(e.target.value)); e.target.value = ''; });
 $('seekBar').addEventListener('input', () => { seeking = true; });
@@ -445,15 +499,17 @@ async function initMedia() {
 function setMode(m) {
   mode = m;
   document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
-  document.getElementById('calibTools').hidden = m !== 'calibrate';
+  const g = !!(guided || recheck);
+  document.getElementById('calibTools').hidden = m !== 'calibrate' || g;
+  document.getElementById('guidedTools').hidden = !g;
   document.getElementById('testTools').hidden = m !== 'test';
-  document.getElementById('showTools').hidden = m !== 'show';
+  document.getElementById('showTools').hidden = m !== 'show' || g;
   if (m === 'show') updateShowUI(started ? clock.showTime : 0);
   if (m !== 'show') { if (clock.playing) clock.pause(); if (syncTest) toggleSync(false); }
   renderHandles();
 }
 
-document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { if (guided || recheck) exitGuided(); setMode(b.dataset.mode); }));
 document.querySelectorAll('[data-pattern]').forEach((b) => b.addEventListener('click', () => {
   testPattern = b.dataset.pattern;
   document.querySelectorAll('[data-pattern]').forEach((x) => x.classList.toggle('on', x === b));
@@ -486,6 +542,7 @@ document.getElementById('resetZone').addEventListener('click', () => {
   if (!confirm(`Reset "${zoneById(selectedId).label}" to its default position?`)) return;
   const def = defaultLayout().zones.find((z) => z.id === selectedId);
   Object.assign(zoneById(selectedId), { quad: def.quad, mask: def.mask });
+  delete offsets.zones[selectedId]; saveOffsets(offsets);
   activeHandle = null; applyTransforms(); save();
 });
 
@@ -533,6 +590,7 @@ window.addEventListener('keydown', (e) => {
   const map = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (map[e.key]) { e.preventDefault(); nudge(...map[e.key]); }
   if (e.key === 'h') toggleUI();
+  if ('1234'.includes(e.key) && (guided || recheck)) exitGuided();
   if (e.key === '1') setMode('calibrate');
   if (e.key === '2') setMode('test');
   if (e.key === '3') setMode('demo');
@@ -540,6 +598,168 @@ window.addEventListener('keydown', (e) => {
   if (mode === 'show' && e.key === ' ') { e.preventDefault(); togglePlay(); }
   if (mode === 'show' && e.key === 'c') continueHold();
 });
+
+// ---------- guided calibration (WP-09b) ----------
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const gStepNow = () => guided && guided.steps[guided.i];
+const gHandles = () => { const st = gStepNow(); const z = st?.zone && zoneById(st.zone); return z ? st.handles(z) : []; };
+const CORNER = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
+
+function startGuided() {
+  if (!confirm('Build the zones from the room survey (Room model → Setup) and fix them zone by zone? Corrections you made before are kept.')) return;
+  modelBase = defaultLayout();                     // fresh: the survey may have changed since this page loaded
+  const old = layout;
+  const hidden = Object.fromEntries(old.zones.map((z) => [z.id, z.hidden]));
+  layout = clone(applyOffsets(modelBase, offsets));
+  layout.audioOffsetMs = old.audioOffsetMs ?? 0;
+  for (const z of layout.zones) if (z.id in hidden && !z.occluder) z.hidden = hidden[z.id];
+  buildViews(); save();
+  recheck = false;
+  guided = { steps: guidedSteps(layout), i: 0, hi: 0, preview: null };
+  setMode('calibrate');
+  goStep(0);
+}
+
+function goStep(i) {
+  if (guided.preview != null) stopPreview();
+  guided.i = Math.max(0, Math.min(guided.steps.length - 1, i));
+  const st = gStepNow();
+  editMask = false; activeHandle = null; guided.hi = 0;
+  if (st.zone) {
+    selectedId = st.zone; zoneSelect.value = st.zone;
+    const h = gHandles()[0];
+    if (h) activeHandle = { zoneId: st.zone, ...h };
+  }
+  $('gTitle').textContent = st.title;
+  $('gCount').textContent = ` ${guided.i + 1} / ${guided.steps.length}`;
+  $('gTip').textContent = st.tip;
+  $('gEdit').hidden = !st.zone;
+  $('gChecks').hidden = st.id !== 'checks';
+  $('gRecheck').hidden = true;
+  $('gBack').hidden = false;
+  $('gBack').disabled = guided.i === 0;
+  $('gOk').textContent = st.id === 'checks' ? 'Done ✓' : 'Looks right ✓';
+  if (st.id === 'checks') renderChecks();
+  renderHandles();
+}
+
+function updateGuidedPoint() {
+  const hs = gHandles();
+  if (!activeHandle) { $('gPoint').textContent = ''; return; }
+  const k = hs.findIndex((h) => h.kind === activeHandle.kind && h.index === activeHandle.index);
+  if (k >= 0) guided.hi = k;
+  const h = hs[guided.hi];
+  $('gPoint').textContent = !h ? '' : h.kind === 'move' ? 'whole zone'
+    : h.kind === 'corner' ? CORNER[h.index] : `point ${hs.filter((x) => x.kind === 'mask').indexOf(h) + 1}${guided.hi === 0 ? ' (tip)' : ''}`;
+}
+
+function stepPoint(d) {
+  const hs = gHandles();
+  if (!hs.length) return;
+  guided.hi = (guided.hi + d + hs.length) % hs.length;
+  activeHandle = { zoneId: gStepNow().zone, ...hs[guided.hi] };
+  renderHandles();
+}
+
+function renderChecks() {
+  const cm = (v) => `${v >= 0 ? '' : '−'}${Math.abs(v).toFixed(1)} cm`;
+  const cls = (v) => (v < 0 ? 'bad' : v < 2 ? 'warnc' : 'ok');
+  let m;
+  try { m = layoutMargins(layout, loadModel().room.wallWidth); } catch (err) { console.error(err); }
+  const n = Object.keys(offsets.zones).length;
+  $('gMargins').innerHTML = m ? [
+    `<li class="${cls(m.floorCm)}">Floor (dogs): ${m.floorPx} px spare ≈ ${cm(m.floorCm)}${m.floorCm < 0 ? ': the dogs don’t fit clear of the shadow' : ''}</li>`,
+    `<li class="${cls(m.towerCm)}">Tower (cats, guest, chimney): ${m.towerPx} px spare ≈ ${cm(m.towerCm)}</li>`,
+    `<li>Shadow / obstacle zones on the floor line: ${m.blocked}</li>`,
+    `<li>Hand corrections kept over the model: ${n} zone${n === 1 ? '' : 's'}</li>`,
+  ].join('') : '<li class="bad">Could not lay out the stage (see console)</li>';
+  const box = $('gPreviews');
+  box.replaceChildren(...PREVIEWS.map((p) => {
+    const b = document.createElement('button');
+    b.textContent = p.label;
+    const t = previewTime(timeline.scenes, p);
+    b.disabled = t === null;
+    b.addEventListener('click', () => {
+      box.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      startPreview(t, p);
+    });
+    return b;
+  }));
+  $('gLook').textContent = 'Tap a scene to freeze it on the wall (red dashes = the shadow zones).';
+}
+
+// Freezes a scene moment on the wall with the calibrated layout (show mode, paused).
+function startPreview(t, p) {
+  guided.preview = t;
+  activeHandle = null;
+  setMode('show');
+  jumpTo(t);
+  $('gLook').textContent = `${fmtTime(t)} · look for: ${p.look}`;
+  renderHandles();
+}
+
+function stopPreview() {
+  guided.preview = null;
+  stopShow();
+  setMode('calibrate');
+  $('gPreviews')?.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
+}
+
+function exitGuided() {
+  if (guided?.preview != null) stopPreview();
+  guided = null; recheck = false; activeHandle = null;
+  setMode('calibrate');
+}
+
+// Show night: just the corner markers and the star; a knocked tripod is fixed by shifting everything together.
+function startRecheck() {
+  if (guided) exitGuided();
+  recheck = true; activeHandle = null;
+  setMode('calibrate');
+  $('gTitle').textContent = 'Quick re-check';
+  $('gCount').textContent = '';
+  $('gTip').textContent = 'Each corner marker should sit on its real corner (wall, sideboard ends, boxes) and the star on the gold topper. If one zone is off on its own, use Guided and redo just that step.';
+  $('gEdit').hidden = true; $('gChecks').hidden = true; $('gRecheck').hidden = false;
+  $('gBack').hidden = true;
+  $('gOk').textContent = 'All in place ✓';
+}
+
+function shiftAll(dx, dy) {
+  const base = baseLayout();
+  for (const z of layout.zones) {
+    z.quad = z.quad.map(([x, y]) => [x + dx, y + dy]);
+    const b = base.zones.find((o) => o.id === z.id);
+    if (b) recordOffset(offsets, b, z);
+  }
+  applyTransforms(); save();
+}
+
+$('guidedBtn').addEventListener('click', startGuided);
+$('recheckBtn').addEventListener('click', startRecheck);
+$('gPrevPt').addEventListener('click', () => stepPoint(-1));
+$('gNextPt').addEventListener('click', () => stepPoint(1));
+document.querySelectorAll('[data-gnudge]').forEach((b) => b.addEventListener('click', () => {
+  const [dx, dy] = b.dataset.gnudge.split(',').map(Number);
+  const keep = nudgeStep; nudgeStep = Number($('gStep').value); nudge(dx, dy); nudgeStep = keep;
+}));
+document.querySelectorAll('[data-gshift]').forEach((b) => b.addEventListener('click', () => {
+  const [dx, dy] = b.dataset.gshift.split(',').map(Number); shiftAll(dx * 4, dy * 4);
+}));
+$('gResetZone').addEventListener('click', () => {
+  const st = gStepNow(); if (!st?.zone) return;
+  const def = baseLayout().zones.find((z) => z.id === st.zone);
+  if (def) Object.assign(zoneById(st.zone), clone({ quad: def.quad, mask: def.mask }));
+  delete offsets.zones[st.zone]; saveOffsets(offsets);
+  applyTransforms(); save(); goStep(guided.i);
+});
+$('gSkip').addEventListener('click', () => goStep(guided.i + 1));
+$('gBack').addEventListener('click', () => goStep(guided.i - 1));
+$('gOk').addEventListener('click', () => {
+  if (recheck) { exitGuided(); return; }
+  if (gStepNow().id === 'checks') exitGuided(); else goStep(guided.i + 1);
+});
+$('gExit').addEventListener('click', exitGuided);
+$('gSide').addEventListener('click', () => panel.classList.toggle('left'));
 
 // ---------- go ----------
 fitStage();

@@ -74,6 +74,11 @@ const secs = (label) => { const [m, ss] = label.split(' ')[0].split(':').map(Num
     await page.click('#playBtn');
     await page.waitForTimeout(1600);
     check(/^0:0[1-9]/.test(await label()), `show time advances (got "${await label()}")`);
+    // WP-09b: Play hides the panel (the iPad mirrors to the wall); the top-left hot corner brings it back.
+    check(await page.evaluate(() => document.getElementById('panel').hidden), 'controls hidden when the show plays');
+    await page.click('#hotCorner');
+    await page.uncheck('#autoHide');                    // the rest of the test drives the panel during playback
+    check(await page.evaluate(() => JSON.parse(localStorage.getItem('christmas-mapping.show.v1')).autoHide === false), 'auto-hide option saved');
     if (shots) await page.screenshot({ path: path.join(shots, 'show.png') });
     // Running order + the s09 hold window, from the app's own modules.
     const show = await page.evaluate(async () => {

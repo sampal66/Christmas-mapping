@@ -114,7 +114,7 @@ export function rankSpots(m, { nx = 7, ny = 3, nz = 3 } = {}) {
  * Gift-box sizes and positions that leave the dogs their floor and the cats their tower top: tries the build sizes
  * (BOX_SPECS §03) and slides the tower toward the corner as far as needed. Best first; `ok` = both margins ≥ 0.
  */
-export function suggestBoxes(m, { bigs = [0.40, 0.35, 0.30], smalls = [0.30, 0.25], step = 0.025 } = {}) {
+export function suggestBoxes(m, { bigs = [0.40, 0.35, 0.30], smalls = [0.35, 0.30, 0.25], step = 0.025 } = {}) {
   const end = Math.min(m.sideboard.x1, m.room.wallWidth);
   const cur = m.boxes.find((b) => b.id === 'box2')?.x0 ?? end - 0.55;
   const cands = [];

@@ -5,13 +5,25 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
 - **Calibrate**: pick a zone, then drag its 4 corners onto the real object (wall, backdrop, sideboard front,
   gift boxes, tree, star, right-wall strip). The tree also has an editable outline ("Edit outline").
   Tap a handle, then use the arrows for 1/2/10 px nudges. Changes save automatically on the device.
+  - **Guided ▶** (WP-09b, after Room model → Setup): one tap builds the zones from the saved survey, then walks zone by
+    zone: wall corners → sideboard top line (the dogs' floor) → tree outline from the tip → star on the gold topper →
+    big box front/side → small box front/side → right-wall strip → tree/star shadows and obstacles → **Checks**. Each
+    step projects only that zone (cyan outline). Use **◀ Point / Point ▶** to pick a handle (or tap it), the big arrows to
+    nudge (1/4/16 px), **Looks right ✓** for the next step, **⇄ Panel side** if the panel covers the zone.
+    Corrections are kept as small offsets over the model: re-measuring in the Room model and pressing *Use in Mapper*
+    keeps them; **Reset zone** drops them. **Checks** shows the floor/tower margins and freezes four scene moments on
+    the wall (s03 dogs, s05, s07 tower, s10 wave; red dashes = shadow zones).
+  - **Quick re-check** (show night, 1 minute): only the corner markers and the star. If everything moved together
+    (tripod knocked), shift it all back with the arrows; if one zone is off, redo that step in Guided.
 - **Test**: grid / full white / per-zone colours, for checking coverage and light spill.
 - **Demo**: placeholder effects (snow, stars, tree colour waves, gift boxes, edge chase, star glow) to prove the pipeline.
 - **Show**: Play/Pause, Restart, seek bar, jump to scene, **Continue** (releases a hold point), **Bluetooth audio
   delay** slider with a **sync test** (beep + flash once a second: move the slider until they match), and
-  music from `master-mix` in the media pack (silent clock when it's missing). It shows a pre-show starfield until Play. Keys: `4` Show, space
+  music from `master-mix` in the media pack (silent clock when it's missing). **Play hides the controls** (the iPad
+  mirrors to the projector, so the panel would be on the wall); tap the top-left corner to bring them back, or untick
+  *Hide these controls when the show plays*. It shows a pre-show starfield until Play. Keys: `4` Show, space
   play/pause, `c` continue.
-- **Media pack**: add private files (family photos, narration, the final mix) from the Files app. Each is stored
+- **Media pack**: add private files (family photos, narration, the final mix) from the Files app. The picker has no type filter: iPad Safari turned `accept="image/*,audio/*"` into a photo picker and greyed out `.m4a` files in Files. Each is stored
   under its name without the extension (`photo-1.jpg` → `photo-1`). Expected names: `master-mix` (the show soundtrack) and
   `music-box-loop` (pre-show music). The list shows sizes, a delete button and storage used.
   **Personal files never leave the device**: they live in the browser's IndexedDB on the iPad, are never uploaded,

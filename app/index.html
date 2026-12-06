@@ -34,6 +34,10 @@
     </div>
 
     <section id="calibTools">
+      <div class="row seg">
+        <button id="guidedBtn" class="primary" title="Build the zones from the room survey, then fix them zone by zone">Guided ▶</button>
+        <button id="recheckBtn" title="Show night: corner markers and the star only, to confirm nothing moved">Quick re-check</button>
+      </div>
       <label>Zone <select id="zoneSelect"></select></label>
       <div class="row">
         <button id="maskBtn">Edit outline</button>
@@ -47,6 +51,51 @@
         <select id="stepSel"><option value="1">1px</option><option value="2" selected>2px</option><option value="10">10px</option></select>
         <button data-nudge="1,0">▶</button>
         <span></span><button data-nudge="0,1">▼</button><span></span>
+      </div>
+    </section>
+
+    <section id="guidedTools" hidden>
+      <div class="row"><strong id="gTitle"></strong><span id="gCount" class="hint mono"></span></div>
+      <p class="hint" id="gTip"></p>
+      <div id="gEdit">
+        <div class="row seg">
+          <button id="gPrevPt">◀ Point</button>
+          <span id="gPoint" class="mono gpoint"></span>
+          <button id="gNextPt">Point ▶</button>
+        </div>
+        <div class="dpad big">
+          <span></span><button data-gnudge="0,-1">▲</button><span></span>
+          <button data-gnudge="-1,0">◀</button>
+          <select id="gStep"><option value="1">1px</option><option value="4" selected>4px</option><option value="16">16px</option></select>
+          <button data-gnudge="1,0">▶</button>
+          <span></span><button data-gnudge="0,1">▼</button><span></span>
+        </div>
+        <div class="row seg">
+          <button id="gResetZone" title="Drop the hand corrections for this zone (back to the survey model)">Reset zone</button>
+          <button id="gSkip">Skip</button>
+        </div>
+      </div>
+      <div id="gChecks" hidden>
+        <ul id="gMargins" class="checks"></ul>
+        <div class="row seg" id="gPreviews"></div>
+        <p class="hint" id="gLook"></p>
+      </div>
+      <div id="gRecheck" hidden>
+        <p class="hint">If everything moved together (tripod knocked), shift it all back:</p>
+        <div class="dpad big">
+          <span></span><button data-gshift="0,-1">▲</button><span></span>
+          <button data-gshift="-1,0">◀</button><span class="mono gpoint">all</span>
+          <button data-gshift="1,0">▶</button>
+          <span></span><button data-gshift="0,1">▼</button><span></span>
+        </div>
+      </div>
+      <div class="row seg">
+        <button id="gBack">◀ Back</button>
+        <button id="gOk" class="on">Looks right ✓</button>
+      </div>
+      <div class="row seg">
+        <button id="gSide" title="Move this panel to the other side so it doesn't cover the zone">⇄ Panel side</button>
+        <button id="gExit">Exit</button>
       </div>
     </section>
 
@@ -72,6 +121,7 @@
       <div class="hint" id="sceneLabel"></div>
       <select id="sceneSelect"></select>
       <label class="chk"><input type="checkbox" id="projStar"> Finale: projected star (real star didn't go on)</label>
+      <label class="chk"><input type="checkbox" id="autoHide" checked> Hide these controls when the show plays (tap the top-left corner to bring them back)</label>
       <div class="hint mono" id="perfLabel"></div>
       <label>Bluetooth audio delay <span id="delayValue" class="mono">0 ms</span>
         <input type="range" id="delayRange" min="0" max="500" step="10" value="0">
@@ -87,7 +137,7 @@
       <p class="hint">Private files stay on this iPad only. Each file is saved under its name without the
         extension. Expected names: <code>master-mix</code>, <code>photo-1</code>…<code>photo-6</code>,
         <code>narration-s01</code> (etc.).</p>
-      <label class="filebtn">Add files…<input type="file" id="mediaFiles" multiple accept="image/*,audio/*,video/*"></label>
+      <label class="filebtn">Add files…<input type="file" id="mediaFiles" multiple></label>
       <ul id="mediaList"></ul>
       <div class="hint" id="mediaStatus"></div>
     </details>
