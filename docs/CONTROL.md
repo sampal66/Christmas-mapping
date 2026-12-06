@@ -4,7 +4,7 @@
 > Big parts are built in **separate Claude sessions**, one work package (WP) each, so no session's context
 > window gets large. Rules: [AGENTS.md §03a](AGENTS.md#03a--session-strategy-small-context-windows).
 
-**Show date:** 2026-12-24 · **Last updated:** 2026-11-22 · **Live app:** https://sampal66.github.io/Christmas-mapping/
+**Show date:** 2026-12-24 · **Last updated:** 2026-12-06 · **Live app:** https://sampal66.github.io/Christmas-mapping/
 
 ---
 
@@ -36,14 +36,21 @@
 | WP-11b | [s06 pets as star figures](work-packages/WP-11b-pet-constellations.md) (audit miss: "pets as constellations", Orion smiles) | WP-11 | ✅ done (PR #10) | `claude/wp-11b-pet-constellations` | C1, C2 |
 | WP-11c | [s06 atlas art from *Urania's Mirror*](work-packages/WP-11c-urania-art.md) (owner: current plates distorted, grid unwanted) | WP-11b | ✅ done (PR #10, same session) | `claude/wp-11b-pet-constellations` | C1 |
 | WP-09a | [Projector placement + guided room survey](work-packages/WP-09a-room-survey.md): find the projector spot with live wall guides (frame, level grid, stage target vs. the real tree shadow), then the tape-measure survey from that spot; tree shadow + obstacles in the model, fit report, box suggestions | WP-16 | ✅ done (PR #27, merged at the owner's request) | `claude/wp-09a-room-survey` | M1–M4, C1 |
-| WP-09b | [Guided calibration from the survey](work-packages/WP-09b-guided-calibration.md): zone-by-zone nudges over the model (kept as offsets), star on the topper, scene preview + margins, show-night quick re-check | WP-09a + the owner's setup on the wall | 🟡 in review (draft PR #28; owner checks on the wall) | `claude/wp-09b-guided-calibration` | M1–M4, C1 |
+| WP-09b | [Guided calibration from the survey](work-packages/WP-09b-guided-calibration.md): zone-by-zone nudges over the model (kept as offsets), star on the topper, scene preview + margins, show-night quick re-check | WP-09a + the owner's setup on the wall | ✅ done (PRs #28–#30; owner calibrated by hand and ran the show on the wall) | `claude/wp-09b-guided-calibration` | M1–M4, C1 |
 | WP-16b | Story-scene frame rate: 21–22 fps seen on the wall in s03 (clip keying on the CPU, re-seeks) → the frozen Connor | WP-16 | ⚪ needs brief | — | M1, C2 |
-| WP-17 | Brighter tree light show, no dead spots (owner, first projector test) | WP-09a | ⚪ needs brief | — | C1 |
-| WP-09 | On-wall calibration + rehearsal checklist; if fps drops, switch on the perf valves (`?perf=portrait,toys,fireworks`, see `app/js/perf.js`) | projector arrives (~Nov 28) | ⚪ waiting | — | success metrics |
+| WP-17 | [Tree + gift-box light show with action and emotion; the tree never dark in story scenes](work-packages/WP-17-tree-and-boxes-light-show.md) (owner notes 3, 12; 0 credits) | WP-19 | ⚪ waiting (WP-19) | — | C1 |
+| WP-17b | [Finale pyrotechnics + real, balanced firework sounds](work-packages/WP-17b-finale-pyro-sound.md) (owner note 3; ≤ 400 credits, sfx list approved before generating) | WP-17 | ⚪ waiting (WP-17) | — | C1, C5 |
+| WP-18 | [Show-night controls: one "Start show" (play + fullscreen) at the top, sections collapsed; Guided star hint](work-packages/WP-18-show-night-controls.md) (notes 1, 7; 0 credits) | WP-09b | 🟢 ready | — | M3, M5, M6 |
+| WP-19 | [Wall-true rendering: `precheck --layout`, per-zone pixel aspect, s04 rectangle, darker sky](work-packages/WP-19-wall-true-rendering.md) (notes 8–11; 0 credits; owner sends the exported layout) | WP-09b + owner layout file | 🟢 ready (needs the layout file) | — | C1 |
+| WP-20 | [Gift boxes as live stages: pets in windows/door/faces; ends the s07 tower crowding](work-packages/WP-20-boxes-as-stages.md) (notes 4, 8; 0 credits, optional window-peek clips ≈ 9.2k only if approved) | WP-19 | ⚪ waiting (WP-19) | — | C1, C2 |
+| WP-21 | [s05 Mickey as a 1928 cartoon on an old film screen](work-packages/WP-21-mickey-1928.md) (note 5; 0 credits, drawn in code) | — | 🟢 ready | — | C2, C3 |
+| WP-22 | [Star transitions: varied and natural in a night sky (no repeated swirl, no galaxy shapes)](work-packages/WP-22-star-transitions.md) (note 6; 0 credits) | WP-20 | ⚪ waiting (WP-20) | — | C1, C2 |
+| WP-09 | [Rehearsal checklist](work-packages/WP-09-rehearsal-checklist.md): focus on the topper + keystone off, Safari tab, quick re-check, sound level; perf valves if fps drops (`?perf=portrait,toys,fireworks`) | WP-18 | ⚪ waiting (WP-18); re-run after the last visual WP | — | success metrics |
 
 Status keys: 🟢 ready to start · 🔵 in progress · 🟡 in review (PR open) · ✅ done · ⚪ waiting on a dependency · ⏸️ deferred
 
-**Order agreed with the owner (2026-11-19, Recommended package of [WP-12-review-and-proposals](work-packages/WP-12-review-and-proposals.md) approved): WP-14a → WP-14b → WP-15, with WP-13a → WP-13b alongside (different files; merge each before the next starts) → WP-09 on the wall (~Nov 27).**
+**Recommended order (2026-12-06, awaiting owner approval):** WP-18 → WP-19 → WP-20 → WP-22, and WP-17 → WP-17b after WP-19; WP-21 alongside any of them (own files); WP-09 checklist right after WP-18, final dress rehearsal after the last visual WP. Why: WP-18 unblocks clean rehearsals now; WP-19 makes the pre-check and the wall agree, which WP-20/WP-17 rely on. **Shared files:** WP-20 and WP-22 both edit `scenes/stage.js`; WP-17 and WP-17b both edit s10; every WP bumps `sw.js` (the PR merging second merges main and takes VERSION = max + 1). WP-16b (fps) and WP-07 (MP4) stay open as gap-fillers.
+**Earlier order (2026-11-19, Recommended package of [WP-12-review-and-proposals](work-packages/WP-12-review-and-proposals.md) approved): WP-14a → WP-14b → WP-15, with WP-13a → WP-13b alongside (different files; merge each before the next starts) → WP-09 on the wall (~Nov 27).**
 **Earlier order (2026-11-17): WP-06 ✅ → WP-11 → WP-04 → WP-08** (WP-11b ✅, WP-11c ✅) (script and voices fix shot content and timings, so the
 character clips are made once at the right length; WP-08 needs both). **Owner notes (2026-11-17):** s04 box chaos and the s05 Mickey star figure → WP-11 (also audits every built scene against TREATMENT §04). WP-09 runs when the projector arrives (~Nov 27); WP-07 fills any gap.
 
@@ -63,6 +70,11 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 ## Handoff log
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
+
+- **2026-12-06 · Planning (owner wall notes 1–12)** — 0 credits (23,765 left; resets 2026-12-18). WP-09b ✅. Briefs: WP-18, WP-19, WP-20, WP-17 (written), WP-17b, WP-21, WP-22, WP-09 checklist. Order above, awaiting owner approval.
+  Decision recorded: real, balanced firework sounds in s10 only (AGENTS §06, DESIGN_SYSTEM §06/§08, PRD safety); flash limit unchanged.
+  Owner: the "weird" star transitions = one spiral star-dust swirl reused everywhere + galaxy shapes in the sky (WP-22). Owner sends the exported layout to the WP-19 session (don't commit unless asked).
+  Credits waiting on approval: WP-17b sfx ≤ 400; WP-20 optional window-peek clips ≈ 9.2k (not recommended unless the reused clips look wrong).
 
 - **2026-12-06 · Fill screen** (owner photo): stage stretches to the whole iPad screen (no letterbox bands), Guided/Re-check go fullscreen. Gotcha: the model still treats the stage as the full projector frame; iPad mirroring pillarboxes it, so model zones are off in x until calibrated. sw.js v38.
 - **2026-12-06 · Play → fullscreen** (owner): ▶ Play requests fullscreen (hides the iPad clock/battery on the wall), option *Go fullscreen when the show plays* (`autoFull` in `christmas-mapping.show.v1`, default on). sw.js v37. Smoke PASS.
