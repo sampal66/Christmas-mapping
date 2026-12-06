@@ -55,7 +55,7 @@ Deliver a reliable, delightful, baby-safe show on Dec 24 that:
 |---|---|---|---|
 | M1 | Zones with per-zone corner-pin warping (wall, backdrop, sideboard front, gift boxes, tree, star, right-wall strip) | Must | ✅ v0 |
 | M2 | Editable polygon outline (mask) for the tree; occlusion so light doesn't spill onto objects | Must | ✅ v0 |
-| M3 | Calibrate / Test / Demo modes; arrow nudging; auto-save on the device; JSON export/import | Must | ✅ v0 |
+| M3 | Calibrate / Test / Demo modes; arrow nudging; auto-save on the device; JSON export/import | Must | ✅ v0; ✅ guided calibration from the survey (corrections kept as offsets), show-night quick re-check (WP-09b) |
 | M4 | Room-photo preview (photo stays on the device) | Should | ✅ v0 |
 | M5 | **Show timeline** synced to one master audio track; play / pause / seek / restart | Must | ✅ WP-01 |
 | M6 | **Audio-delay slider** to compensate Bluetooth soundbar lag (+ beep/flash sync test) | Must | ✅ WP-01 |
@@ -140,6 +140,7 @@ Target ≈12 min (agreed range 10–15). The beat sheet, live-moment plan and cu
 | Tree too bright or green | Tree lights off until the finale; the flocked tips take colour well. |
 
 ## Changelog
+- **2026-12-06** — WP-09b: M3 status (guided calibration, quick re-check).
 - **2026-11-22** — WP-09a: M12 status (guided Setup on the Room model page).
 - **2026-11-20** — WP-16: C2 status (pet spacing: no character overlaps another).
 - **2026-11-19** — WP-13b: C1 status (story-scene cottage, s06 cow over the moon).
