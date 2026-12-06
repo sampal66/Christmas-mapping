@@ -22,7 +22,7 @@
 
   <aside id="panel">
     <header>
-      <strong>Christmas Mapper</strong> <span class="ver">v0</span>
+      <span class="grip" title="Drag here to move the panel">⠿</span><strong>Christmas Mapper</strong> <span class="ver">v0</span>
       <button id="hideUI" title="Hide controls (tap top-left corner to bring back)">Hide ✕</button>
     </header>
 
@@ -44,6 +44,7 @@
         <label class="chk"><input type="checkbox" id="hideZone"> Off</label>
         <button id="resetZone">Reset</button>
       </div>
+      <p class="hint zonehelp" id="zoneHelp"></p>
       <p class="hint">Drag the corners onto the real object. Tap a handle, then use the arrows for fine moves.</p>
       <div class="dpad">
         <span></span><button data-nudge="0,-1">▲</button><span></span>
@@ -57,6 +58,7 @@
     <section id="guidedTools" hidden>
       <div class="row"><strong id="gTitle"></strong><span id="gCount" class="hint mono"></span></div>
       <p class="hint" id="gTip"></p>
+      <p class="hint zonehelp" id="gHelp"></p>
       <div id="gEdit">
         <div class="row seg">
           <button id="gPrevPt">◀ Point</button>

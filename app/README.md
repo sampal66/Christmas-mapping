@@ -13,6 +13,10 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
     Corrections are kept as small offsets over the model: re-measuring in the Room model and pressing *Use in Mapper*
     keeps them; **Reset zone** drops them. **Checks** shows the floor/tower margins and freezes four scene moments on
     the wall (s03 dogs, s05, s07 tower, s10 wave; red dashes = shadow zones).
+  - **Move the panel**: drag it by its title bar (⠿) anywhere on the screen; it remembers the spot. Under the zone
+    picker a short note says what each zone is for and where its corners go.
+  - **Gift boxes as one object**: pick *Gift box N · front + side*: six points (the shared front edge moves both faces)
+    and one move handle. The single faces are still in the list.
   - **Quick re-check** (show night, 1 minute): only the corner markers and the star. If everything moved together
     (tripod knocked), shift it all back with the arrows; if one zone is off, redo that step in Guided.
 - **Test**: grid / full white / per-zone colours, for checking coverage and light spill.
@@ -35,7 +39,8 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
   measurements. "Use in Mapper" loads zones generated from the model. The default zones also come from it.
   **Setup** (top right, WP-09a) walks through it card by card with the projector on: rough room → ranked tripod spots →
   **Project guides** (border, level grid, green stage target, red predicted shadow; tap to close) → **Lock spot** → throw
-  check → the tape survey from that spot → report + box suggestions. Progress survives a reload; **Export setup** saves
+  check → the tape survey from that spot → report + box suggestions. While the guides are projected, the Setup card
+  floats over them: drag it by its title, fold it with **–**, and **✕ Close guides** to return. Progress survives a reload; **Export setup** saves
   the measurements as JSON (no photos, no names).
 - **Room photo preview**: put a photo of the wall behind the zones. The photo stays on the device and is never uploaded.
 - **Layout file**: export/import the calibration as JSON.

@@ -8,7 +8,8 @@ import { skyBase, SKY_ZONES } from './scenes/common.js';
 import * as media from './media.js';
 import { clipsFrame } from './fx/clips.js';
 import { IdleMusic } from './idle-music.js';
-import { loadOffsets, saveOffsets, applyOffsets, recordOffset, guidedSteps, drawGuidedZone, drawRecheck, layoutMargins,
+import { makeDraggable } from './drag.js';
+import { zoneHelp, stepZones, loadOffsets, saveOffsets, applyOffsets, recordOffset, guidedSteps, drawGuidedZone, drawRecheck, layoutMargins,
   PREVIEWS, previewTime } from './guided.js';
 import { loadModel } from './model-store.js';
 
@@ -79,6 +80,28 @@ function save() {
 
 const zoneById = (id) => layout.zones.find((z) => z.id === id);
 
+// A gift box as one object (owner): its front and side share their near vertical edge, so the box has six points
+// (moving a shared one moves both faces) and one move handle. Selected as "box1+" / "box2+".
+function groupOf(id) {
+  const m = /^(box\d)\+$/.exec(id || '');
+  const front = m && zoneById(m[1]), side = m && zoneById(`${m[1]}Side`);
+  if (!front || !side) return null;
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const fq = front.quad, sq = side.quad;
+  // The side is the left face when the projector is left of the box (the usual case), else the right face.
+  const left = d(fq[0], sq[1]) + d(fq[3], sq[2]) <= d(fq[1], sq[0]) + d(fq[2], sq[3]);
+  const pts = left
+    ? [[[side, 0]], [[side, 1], [front, 0]], [[front, 1]], [[front, 2]], [[side, 2], [front, 3]], [[side, 3]]]
+    : [[[front, 0]], [[front, 1], [side, 0]], [[side, 1]], [[side, 2]], [[front, 2], [side, 3]], [[front, 3]]];
+  const names = left
+    ? ['top · back of side', 'top · front edge', 'top · front right', 'bottom · front right', 'bottom · front edge', 'bottom · back of side']
+    : ['top · front left', 'top · front edge', 'top · back of side', 'bottom · back of side', 'bottom · front edge', 'bottom · front left'];
+  return { front, side, pts, names };
+}
+/** The zones an id selects (one, or both faces of a gift box). */
+const zonesFor = (id) => { const g = groupOf(id); return g ? [g.front, g.side] : [zoneById(id)].filter(Boolean); };
+const setGroupPoint = (g, i, x, y) => { for (const [z, c] of g.pts[i]) z.quad[c] = [x, y]; };
+
 // What a scene's draw() gets besides the canvas: its zone, and a way to find points of other zones in its own
 // 0..1 coordinates (e.g. "the top of box 2, in backdrop space"), so effects can line up across zones.
 function sceneEnv(z) {
@@ -113,7 +136,11 @@ function buildViews() {
     stage.insertBefore(canvas, handlesLayer);
     views.set(z.id, { canvas, ctx: canvas.getContext('2d') });
   }
-  zoneSelect.innerHTML = layout.zones.map((z) => `<option value="${z.id}">${z.label}</option>`).join('');
+  zoneSelect.innerHTML = layout.zones.map((z) => {
+    const opt = `<option value="${z.id}">${z.label}</option>`;
+    // each gift box also as one object (front + side), listed just before its faces
+    return groupOf(`${z.id}+`) ? `<option value="${z.id}+">${z.label.replace(' · front', ' · front + side')}</option>${opt}` : opt;
+  }).join('');
   zoneSelect.value = selectedId;
   applyTransforms();
 }
@@ -145,7 +172,8 @@ function renderHandles() {
   handlesLayer.innerHTML = '';
   if (mode !== 'calibrate') return;
   if (recheck || guided?.preview != null) return;
-  const z = zoneById(selectedId);
+  const g = groupOf(selectedId);
+  const z = g ? g.front : zoneById(selectedId);
   if (!z) return;
   const add = (x, y, kind, index, cls) => {
     const el = document.createElement('div');
@@ -157,7 +185,12 @@ function renderHandles() {
     handlesLayer.appendChild(el);
   };
   const step = guided && guided.steps[guided.i];
-  if (step) {
+  if (g) {
+    g.pts.forEach((members, i) => add(...members[0][0].quad[members[0][1]], 'gcorner', i, ''));
+    const all = [...g.front.quad, ...g.side.quad];
+    add(all.reduce((a, p) => a + p[0], 0) / all.length, all.reduce((a, p) => a + p[1], 0) / all.length, 'move', 0, 'move');
+    if (step) updateGuidedPoint();
+  } else if (step) {
     for (const h of step.handles(z)) {
       if (h.kind === 'corner') add(...z.quad[h.index], 'corner', h.index, '');
       else if (h.kind === 'mask') add(...unitToStage(z.quad, ...z.mask[h.index]), 'mask', h.index, 'small');
@@ -181,8 +214,7 @@ handlesLayer.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   el.setPointerCapture(e.pointerId);
   activeHandle = { zoneId: selectedId, kind: el.dataset.kind, index: Number(el.dataset.index) };
-  const z = zoneById(selectedId);
-  dragStart = { p: toStage(e), quad: z.quad.map((q) => [...q]) };
+  dragStart = { p: toStage(e), quads: new Map(zonesFor(selectedId).map((z) => [z.id, z.quad.map((q) => [...q])])) };
   renderHandles();
 });
 
@@ -191,7 +223,8 @@ handlesLayer.addEventListener('pointermove', (e) => {
   moveActive(toStage(e), dragStart);
 });
 
-handlesLayer.addEventListener('pointerup', () => { if (dragStart && activeHandle) edited(activeHandle.zoneId); dragStart = null; save(); });
+handlesLayer.addEventListener('pointerup', () => { if (dragStart && activeHandle) editedAll(activeHandle.zoneId); dragStart = null; save(); });
+const editedAll = (id) => zonesFor(id).forEach((z) => edited(z.id));
 
 // Every hand edit is also kept as an offset over the survey model, so "Use in Mapper" after a re-measure keeps it.
 function edited(zoneId) {
@@ -201,11 +234,13 @@ function edited(zoneId) {
 
 function moveActive([x, y], start) {
   const z = zoneById(activeHandle.zoneId);
-  if (activeHandle.kind === 'corner') {
-    z.quad[activeHandle.index] = [x, y];
+  if (activeHandle.kind === 'gcorner') {
+    setGroupPoint(groupOf(activeHandle.zoneId), activeHandle.index, x, y);
   } else if (activeHandle.kind === 'move') {
     const dx = x - start.p[0], dy = y - start.p[1];
-    z.quad = start.quad.map(([qx, qy]) => [qx + dx, qy + dy]);
+    for (const [id, q] of start.quads) zoneById(id).quad = q.map(([qx, qy]) => [qx + dx, qy + dy]);
+  } else if (activeHandle.kind === 'corner') {
+    z.quad[activeHandle.index] = [x, y];
   } else if (activeHandle.kind === 'mask') {
     const [u, v] = stageToUnit(z.quad, x, y);
     z.mask[activeHandle.index] = [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))];
@@ -217,17 +252,20 @@ function moveActive([x, y], start) {
 function nudge(dx, dy) {
   if (!activeHandle) return;
   const z = zoneById(activeHandle.zoneId);
-  if (activeHandle.kind === 'corner') {
+  if (activeHandle.kind === 'gcorner') {
+    const g = groupOf(activeHandle.zoneId), [zz, c] = g.pts[activeHandle.index][0];
+    setGroupPoint(g, activeHandle.index, zz.quad[c][0] + dx * nudgeStep, zz.quad[c][1] + dy * nudgeStep);
+  } else if (activeHandle.kind === 'move') {
+    for (const o of zonesFor(activeHandle.zoneId)) o.quad = o.quad.map(([x, y]) => [x + dx * nudgeStep, y + dy * nudgeStep]);
+  } else if (activeHandle.kind === 'corner') {
     const [x, y] = z.quad[activeHandle.index];
     z.quad[activeHandle.index] = [x + dx * nudgeStep, y + dy * nudgeStep];
-  } else if (activeHandle.kind === 'move') {
-    z.quad = z.quad.map(([x, y]) => [x + dx * nudgeStep, y + dy * nudgeStep]);
   } else if (activeHandle.kind === 'mask') {
     const [x, y] = unitToStage(z.quad, ...z.mask[activeHandle.index]);
     const [u, v] = stageToUnit(z.quad, x + dx * nudgeStep, y + dy * nudgeStep);
     z.mask[activeHandle.index] = [Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v))];
   }
-  edited(z.id);
+  editedAll(activeHandle.zoneId);
   applyTransforms(); save();
 }
 
@@ -271,7 +309,7 @@ function frame(now) {
       ctx.clearRect(0, 0, w, h);
       const step = guided?.steps[guided.i];
       if (recheck) drawRecheck(ctx, w, h, z, t);
-      else if (step && step.zone === z.id) drawGuidedZone(ctx, w, h, z, step, t);
+      else if (step && stepZones(step).includes(z.id)) drawGuidedZone(ctx, w, h, z, step, t);
       continue;
     }
     // Occluders (tree shadow, obstacles) only steer the layout: nothing is drawn in them outside Calibrate (the
@@ -288,7 +326,7 @@ function frame(now) {
     if (z.mask) { maskPath(ctx, z); ctx.clip(); }
     if (z.occlude) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); }
     if (mode === 'calibrate') {
-      calibrationPattern(ctx, w, h, z, z.id === selectedId);
+      calibrationPattern(ctx, w, h, z, zonesFor(selectedId).includes(z));
     } else if (mode === 'test') {
       if (testPattern === 'white') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
       else if (testPattern === 'colors') { ctx.fillStyle = z.color; ctx.fillRect(0, 0, w, h); }
@@ -518,10 +556,12 @@ document.querySelectorAll('[data-pattern]').forEach((b) => b.addEventListener('c
 zoneSelect.addEventListener('change', () => {
   selectedId = zoneSelect.value; activeHandle = null; editMask = false;
   document.getElementById('maskBtn').classList.remove('on');
-  document.getElementById('maskBtn').hidden = !zoneById(selectedId).mask;
-  document.getElementById('hideZone').checked = !!zoneById(selectedId).hidden;
+  document.getElementById('maskBtn').hidden = !zoneById(selectedId)?.mask;
+  document.getElementById('hideZone').checked = !!zonesFor(selectedId)[0]?.hidden;
+  showZoneHelp();
   renderHandles();
 });
+function showZoneHelp() { $('zoneHelp').textContent = zoneHelp(selectedId); }
 
 document.getElementById('maskBtn').addEventListener('click', (e) => {
   editMask = !editMask; activeHandle = null;
@@ -530,7 +570,8 @@ document.getElementById('maskBtn').addEventListener('click', (e) => {
 });
 
 document.getElementById('hideZone').addEventListener('change', (e) => {
-  zoneById(selectedId).hidden = e.target.checked; applyTransforms(); save();
+  for (const z of zonesFor(selectedId)) z.hidden = e.target.checked;
+  applyTransforms(); save();
 });
 
 document.querySelectorAll('[data-nudge]').forEach((b) => b.addEventListener('click', () => {
@@ -539,10 +580,15 @@ document.querySelectorAll('[data-nudge]').forEach((b) => b.addEventListener('cli
 document.getElementById('stepSel').addEventListener('change', (e) => { nudgeStep = Number(e.target.value); });
 
 document.getElementById('resetZone').addEventListener('click', () => {
-  if (!confirm(`Reset "${zoneById(selectedId).label}" to its default position?`)) return;
-  const def = defaultLayout().zones.find((z) => z.id === selectedId);
-  Object.assign(zoneById(selectedId), { quad: def.quad, mask: def.mask });
-  delete offsets.zones[selectedId]; saveOffsets(offsets);
+  const sel = zonesFor(selectedId);
+  if (!sel.length || !confirm(`Reset "${zoneSelect.selectedOptions[0]?.textContent}" to its default position?`)) return;
+  const defs = defaultLayout().zones;
+  for (const z of sel) {
+    const def = defs.find((d) => d.id === z.id);
+    if (def) Object.assign(z, { quad: def.quad, mask: def.mask });
+    delete offsets.zones[z.id];
+  }
+  saveOffsets(offsets);
   activeHandle = null; applyTransforms(); save();
 });
 
@@ -602,7 +648,7 @@ window.addEventListener('keydown', (e) => {
 // ---------- guided calibration (WP-09b) ----------
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const gStepNow = () => guided && guided.steps[guided.i];
-const gHandles = () => { const st = gStepNow(); const z = st?.zone && zoneById(st.zone); return z ? st.handles(z) : []; };
+const gHandles = () => { const st = gStepNow(); const z = st?.zone && (zoneById(st.zone) || groupOf(st.zone)); return z ? st.handles(z) : []; };
 const CORNER = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
 
 function startGuided() {
@@ -633,6 +679,7 @@ function goStep(i) {
   $('gTitle').textContent = st.title;
   $('gCount').textContent = ` ${guided.i + 1} / ${guided.steps.length}`;
   $('gTip').textContent = st.tip;
+  $('gHelp').textContent = st.zone ? zoneHelp(st.zone) : '';
   $('gEdit').hidden = !st.zone;
   $('gChecks').hidden = st.id !== 'checks';
   $('gRecheck').hidden = true;
@@ -649,8 +696,9 @@ function updateGuidedPoint() {
   const k = hs.findIndex((h) => h.kind === activeHandle.kind && h.index === activeHandle.index);
   if (k >= 0) guided.hi = k;
   const h = hs[guided.hi];
-  $('gPoint').textContent = !h ? '' : h.kind === 'move' ? 'whole zone'
-    : h.kind === 'corner' ? CORNER[h.index] : `point ${hs.filter((x) => x.kind === 'mask').indexOf(h) + 1}${guided.hi === 0 ? ' (tip)' : ''}`;
+  $('gPoint').textContent = !h ? '' : h.kind === 'move' ? (h && groupOf(gStepNow().zone) ? 'whole box' : 'whole zone')
+    : h.kind === 'gcorner' ? groupOf(gStepNow().zone).names[h.index]
+      : h.kind === 'corner' ? CORNER[h.index] : `point ${hs.filter((x) => x.kind === 'mask').indexOf(h) + 1}${guided.hi === 0 ? ' (tip)' : ''}`;
 }
 
 function stepPoint(d) {
@@ -747,9 +795,12 @@ document.querySelectorAll('[data-gshift]').forEach((b) => b.addEventListener('cl
 }));
 $('gResetZone').addEventListener('click', () => {
   const st = gStepNow(); if (!st?.zone) return;
-  const def = baseLayout().zones.find((z) => z.id === st.zone);
-  if (def) Object.assign(zoneById(st.zone), clone({ quad: def.quad, mask: def.mask }));
-  delete offsets.zones[st.zone]; saveOffsets(offsets);
+  for (const z of zonesFor(st.zone)) {
+    const def = baseLayout().zones.find((d) => d.id === z.id);
+    if (def) Object.assign(z, clone({ quad: def.quad, mask: def.mask }));
+    delete offsets.zones[z.id];
+  }
+  saveOffsets(offsets);
   applyTransforms(); save(); goStep(guided.i);
 });
 $('gSkip').addEventListener('click', () => goStep(guided.i + 1));
@@ -759,7 +810,10 @@ $('gOk').addEventListener('click', () => {
   if (gStepNow().id === 'checks') exitGuided(); else goStep(guided.i + 1);
 });
 $('gExit').addEventListener('click', exitGuided);
-$('gSide').addEventListener('click', () => panel.classList.toggle('left'));
+$('gSide').addEventListener('click', () => { panelDrag.reset(); panel.classList.toggle('left'); });
+// The panel is mirrored onto the wall: drag it by its title bar out of the way of the zone being calibrated.
+const panelDrag = makeDraggable(panel, panel.querySelector('header'), 'christmas-mapping.panel-pos.v1');
+panelDrag.load();
 
 // ---------- go ----------
 fitStage();
@@ -767,6 +821,7 @@ buildViews();
 buildShowPanel();
 setMode('calibrate');
 document.getElementById('maskBtn').hidden = !zoneById(selectedId).mask;
+showZoneHelp();
 requestAnimationFrame(frame);
 initMedia();
 
