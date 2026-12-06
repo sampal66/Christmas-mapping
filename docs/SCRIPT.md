@@ -221,7 +221,8 @@ specific extras only if something sounds off or is missing). Flow "CMS WP-06 sou
 (`PsrFTxak7jIA2rQ6xpCP`), ElevenLabs Sound Effects v3 (`eleven_text_to_sound_v3`), `duration_seconds` set on each
 node, prompt influence 0.5, **1 take each** (no re-runs), ≈ 69 credits in all (estimate with 4 variations was 911, over the
 400 cap). Placed by `tools/master-mix.js` from the s10 shell timetable (`SHELLS` in `s10-finale.js`) on their own bus,
-levelled under the music. Not yet listened to: check them by ear in the s10 preview.
+levelled under the music; a fast per-clip compressor rounds each burst's first crack. s10 preview rendered
+2026-12-06 (all 24 bars under the music's peak, closest −1.2 dB); the owner's listening check is left.
 
 | Id | Sound | ≈ s | Placed | Generation |
 |---|---|---|---|---|

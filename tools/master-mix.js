@@ -97,6 +97,9 @@ const FW = {
   tail: { glitter: 's10-fw-crackle', willow: 's10-fw-willow', chrysanthemum: 's10-fw-crackle' },
   crown: 's10-fw-crown',
   bus: 'acompressor=threshold=0.08:ratio=4:attack=1:release=250:knee=6,lowpass=f=9000',
+  // per clip, after levelling: a fast compressor that rounds each burst's first crack (the generated bursts peak ≈ 30 dB
+  // over their loudness, the music ≈ 15–20 dB; first render: 15 of 24 bars up to +2 dB over the music's peak)
+  clip: 'acompressor=threshold=0.1:ratio=8:attack=0.1:release=80:knee=4',
 };
 function fireworkRows(shells) {
   const rnd = (k) => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
@@ -113,7 +116,7 @@ function fireworkRows(shells) {
 
 // Loudness targets (LUFS) each source is levelled to before mixing, and the master target (DESIGN_SYSTEM §08).
 // fw: each firework sound before the bus (bursts sit ≈ 6 dB under the music's level).
-const LEVEL = { music: -17, voice: -15, sfx: -23, fw: -23 };
+const LEVEL = { music: -17, voice: -15, sfx: -23, fw: -25 };
 const DUCK_DB = -7;          // music under speech
 const DUCK_RAMP = 0.35;      // s
 const MUSIC_FADE_IN = 0.8;   // s: each scene's music swells in rather than starting at full level
@@ -294,7 +297,7 @@ function fwUnderMusic(fwFile, musFile) {
     fa.push(...(i.loop ? ['-stream_loop', '-1'] : []), '-ss', String(i.from), '-t', String(i.len.toFixed(3)), '-i', i.file);
     // music enters with a short swell (the previous scene's music has just faded out), others click-free
     const fadeIn = i.fadeIn != null ? i.fadeIn : i.kind === 'music' && i.at > 0 ? MUSIC_FADE_IN : 0.02;
-    const f = [`aresample=${RATE}`, 'aformat=channel_layouts=stereo', ...(i.soften ? [SOFTEN] : []), `volume=${i.gainDb.toFixed(2)}dB`, `afade=t=in:d=${fadeIn}`];
+    const f = [`aresample=${RATE}`, 'aformat=channel_layouts=stereo', ...(i.soften ? [SOFTEN] : []), `volume=${i.gainDb.toFixed(2)}dB`, ...(i.kind === 'fw' ? [FW.clip] : []), `afade=t=in:d=${fadeIn}`];
     if (i.fadeOut) f.push(`afade=t=out:st=${Math.max(0, i.len - i.fadeOut).toFixed(3)}:d=${i.fadeOut}`);
     else f.push(`afade=t=out:st=${Math.max(0, i.len - 0.03).toFixed(3)}:d=0.03`);
     const ms = Math.max(0, Math.round(i.at * 1000));
