@@ -414,6 +414,61 @@ export function boxLid(ctx, A, B, C, lift, tilt, color, alpha = 1) {
   ctx.restore();
 }
 
+/**
+ * A gift-box lid popping off, drawn in STAGE px and mapped to this canvas by Z([x, y]) → [x, y] (owner 2026-12-06:
+ * the old lid read as a stray bar, and it was cut where the box straddles the room corner; drawing the same stage
+ * geometry on the wall and on the right wall strip makes it run on round the corner). A, B, C: the box top's side
+ * corner, front-left and front-right corners (stage px). A lid a little wider than the box: a top cap, a side and a
+ * front band, a gold ribbon and bow. lift (stage px) and tilt (rad) pop it; while it settles back its lower part
+ * sinks behind the box faces, which draw over the wall.
+ */
+export function giftLid(ctx, Z, A, B, C, lift, tilt, color, alpha = 1) {
+  if (lift <= 0.5 || alpha <= 0.01) return;
+  const W = Math.hypot(C[0] - B[0], C[1] - B[1]), th = Math.max(6, W * 0.13), o = W * 0.035;
+  const ux = (C[0] - B[0]) / W, uy = (C[1] - B[1]) / W;           // along the front
+  const sl = Math.hypot(A[0] - B[0], A[1] - B[1]) || 1, sx = (A[0] - B[0]) / sl, sy = (A[1] - B[1]) / sl;
+  const pivot = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2];
+  const cs = Math.cos(tilt), sn = Math.sin(tilt);
+  const P = ([x, y], up = 0) => {                                  // lid point → lifted, tilted, mapped
+    const dx = x - pivot[0], dy = y - up - pivot[1];
+    return Z([pivot[0] + dx * cs - dy * sn, pivot[1] + dx * sn + dy * cs - lift]);
+  };
+  // bottom corners with a small overhang; D = the back corner behind A
+  const b = [B[0] - ux * o + sx * o * 0.3, B[1] - uy * o + sy * o * 0.3], c = [C[0] + ux * o, C[1] + uy * o];
+  const a = [A[0] + sx * o, A[1] + sy * o], d = [a[0] + (c[0] - b[0]), a[1] + (c[1] - b[1])];
+  const poly = (pts, fill, stroke) => {
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(2, th * 0.12); ctx.lineJoin = 'round'; ctx.stroke(); }
+  };
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  const rim = lighten(color, 0.45);
+  ctx.shadowColor = rgba(color, 0.85); ctx.shadowBlur = th * 0.9;
+  poly([P(a, th), P(b, th), P(c, th), P(d, th + th * 0.35)], mix(color, '#1a1224', 0.35), rim);   // top cap (a sliver)
+  ctx.shadowBlur = 0;
+  poly([P(a), P(b), P(b, th), P(a, th)], mix(color, '#0c0812', 0.6), rim);                        // side band
+  poly([P(b), P(c), P(c, th), P(b, th)], mix(color, '#160f1e', 0.42), rim);                      // front band
+  // ribbon: down the front band and across the cap to the back, and a bow at the cap's centre
+  const m = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2], mb = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2];
+  const r = W * 0.035;
+  poly([P([m[0] - ux * r, m[1] - uy * r]), P([m[0] + ux * r, m[1] + uy * r]), P([m[0] + ux * r, m[1] + uy * r], th), P([m[0] - ux * r, m[1] - uy * r], th)], rgba('gold', 0.95));
+  ctx.strokeStyle = rgba('gold', 0.95); ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, r * 1.2);
+  ctx.beginPath(); ctx.moveTo(...P(m, th)); ctx.lineTo(...P(mb, th + th * 0.35)); ctx.stroke();
+  const k = [(m[0] + mb[0]) / 2, (m[1] + mb[1]) / 2], bow = th * 0.9;
+  ctx.lineWidth = Math.max(2, r * 1.1);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    for (let i = 0; i <= 16; i++) {
+      const q = (i / 16) * TAU, ex = side * bow * 0.55 + Math.cos(q) * bow * 0.55, ey = -Math.abs(Math.sin(q)) * bow * 0.0 + Math.sin(q) * bow * 0.33;
+      const pt = P([k[0] + ux * ex, k[1] + uy * ex + ey], th * 1.25 + bow * 0.3);
+      i ? ctx.lineTo(...pt) : ctx.moveTo(...pt);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** A soft twinkle where a resting object dissolves (k 0..1 through the poof). */
 export function poof(ctx, x, y, size, k, color = 'gold') {
   if (k <= 0 || k >= 1) return;

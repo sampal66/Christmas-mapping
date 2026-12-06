@@ -141,7 +141,8 @@ sparkles) are drawn in code, not in the clip.
   they stay inside the limits below.
 - **Safety limits (non-negotiable):**
   - No flashes faster than **3 per second**.
-  - No full-frame brightness jump bigger than 50% in under 0.5 s.
+  - No full-frame brightness jump bigger than **90%** in under 0.5 s (**owner override, 2026-12-06**: full-brightness
+    hits, blackouts and whole-room flashes are allowed in the light show; was 50%). The 3-per-second cap stays.
   - Fireworks bloom and fade (≥ 0.8 s).
   - **Firework sound (owner, 2026-12-06):** the s10 finale fireworks may have real, balanced firework sounds:
     launch whistles, rounded bursts and crackle, each synced to its shell. Not harsh or overly loud: soft attacks
@@ -206,6 +207,7 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - **2026-12-06** — §03: darker sky by default (`?sky=`), owner wall test (WP-19); points of light are drawn round on every zone.
 - **2026-12-06** — §05: s05 Mickey is a 1928 cartoon drawn in code on the old-film screen, not a star swarm (owner; WP-21).
 - **2026-12-06** — §10: Start show button + folded panel (WP-18).
+- **2026-12-06** — §06: flash rule override (owner): hits, blackouts and whole-room flashes allowed, jump limit 0.5 → 0.9, still ≤ 3 flashes/s. Opening rework: s02 changes look every 2 bars with the boxes, wall and strip as one rig; s01 boxes/tree keep moving; s04 gift lid.
 - **2026-12-06** — §06/§08: real, balanced firework sounds allowed in the s10 finale only (owner decision); flash limit unchanged.
 - **2026-11-18** — WP-08b: §09 media-pack audio files (`master-mix`, `music-box-loop`).
 - **2026-11-18** — §09: clips are stacked alpha (owner: no black boxes).

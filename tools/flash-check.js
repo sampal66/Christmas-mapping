@@ -1,7 +1,7 @@
 // Flash / brightness safety check (DESIGN_SYSTEM §06). Renders every scene headless, zone by zone, at a fixed
 // sample rate, and measures each zone's average relative luminance frame to frame.
 // Fails when a zone has more than 3 flashes in any 1-second window (a flash = a pair of opposing luminance
-// swings of ≥ 10%, WCAG 2.3.1 style), or a brightness jump > 50% within 0.5 s. Hold loops are also checked
+// swings of ≥ 10%, WCAG 2.3.1 style), or a brightness jump > 90% within 0.5 s (owner override 2026-12-06: hits and blackouts allowed; was 50%). Hold loops are also checked
 // for a visible seam.
 // Also logs each scene's render cost per frame (all zones). Usage:
 //   node tools/flash-check.js [--fps 20] [--scene s02] [--par 3]   (exit code 1 on failure)
@@ -13,6 +13,7 @@ const opt = (name, dflt) => { const i = args.indexOf(`--${name}`); return i >= 0
 const FPS = Number(opt('fps', 20));
 const ONLY = opt('scene', '');
 const PAR = Number(opt('par', 3));        // scenes rendered in parallel pages
+const JUMP_MAX = 0.9;                     // brightness jump limit in 0.5 s (owner override 2026-12-06; was 0.5)
 
 const PAGE = '<!doctype html><meta charset="utf-8"><title>flash-check</title><body></body>';
 
@@ -121,7 +122,7 @@ function report(id, { series, ms, frameMs, worst, hold }) {
   let failed = false;
   for (const [zone, L] of Object.entries(series)) {
     const a = analyse(L, FPS);
-    const bad = a.maxFlashes > 3 || a.maxJump > 0.5;
+    const bad = a.maxFlashes > 3 || a.maxJump > JUMP_MAX;
     let seam = '';
     if (hold) {
       const i0 = Math.round(hold.loop[0] * FPS), i1 = Math.round(hold.loop[1] * FPS);
@@ -179,6 +180,6 @@ function report(id, { series, ms, frameMs, worst, hold }) {
     server.close();
   }
   if (errors.length) { console.error('FLASH CHECK ERROR\n' + errors.join('\n')); process.exit(1); }
-  if (failed) { console.error('FLASH CHECK FAILED (DESIGN_SYSTEM §06: ≤ 3 flashes/s, no > 50% jump in 0.5 s)'); process.exit(1); }
+  if (failed) { console.error('FLASH CHECK FAILED (DESIGN_SYSTEM §06: ≤ 3 flashes/s, no > 90% jump in 0.5 s)'); process.exit(1); }
   console.log('flash check passed');
 })();

@@ -6,7 +6,9 @@
 // the wall zone (it spans the whole stage), so they can arc over the tree and land anywhere left of the tower.
 import { cueSheet, beatGrid, megaTree, boxFaces, boxOpen, wrapSweep, footlights, sparkleBurst, twinkleStars, snowfall, glowStroke, additive, clamp, easeInOutSine, easeOutBack, rand,
   glowSprite, dot } from '../fx/index.js';
-import { TOYS, TOY_NAMES, drawToy, tossSpec, tossAt, petPeek, boxLid, poof } from '../fx/toys.js';
+import { TOYS, TOY_NAMES, drawToy, tossSpec, tossAt, petPeek, giftLid, poof } from '../fx/toys.js';
+import { unitToStage, stageToUnit } from '../homography.js';
+import { rgba } from '../palette.js';
 import { drawClip, EAR_FADE, preloadClips } from '../fx/clips.js';
 import { BEATMAPS } from './beatmaps.js';
 import { from, beatClock, boxFace, BOX_ZONES, skyBase } from './common.js';
@@ -86,6 +88,13 @@ const GUESTS = [
   { id: 's04-nutcracker-march', zone: 'box1', u: 0.42, at: C.at('box2-open'), h: 0.17, until: 6.6, toy: 'nutcracker' },
   { id: 's04-gingerbread-run', zone: 'box1', u: 0.35, at: C.at('finale'), h: 0.14, until: 5.1, toy: null },
 ];
+
+function seamBurst(ctx, w, h, k, color, alpha) {
+  if (k <= 0.01) return;
+  const g = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+  g.addColorStop(0, rgba('snow', 0.95 * k)); g.addColorStop(0.12, rgba(color, 0.8 * k)); g.addColorStop(1, rgba(color, 0));
+  additive(ctx, alpha, () => { ctx.fillStyle = g; ctx.fillRect(0, 0, w, h * 0.45); });
+}
 
 function wobbleOf(local, box) {
   let v = 0;
@@ -174,38 +183,44 @@ function drawToys(ctx, w, h, local, env, pulse, alpha) {
  * could land as a loose quad above the box. Now it is built only from the real top edges, with the side matched to
  * whichever end of the front it shares, and skipped when a zone is missing.
  */
-function lidCorners(env, box, w, h) {
-  const px = (zone, u, v) => { const p = env?.from?.(zone, u, v); return p && [p[0] * w, p[1] * h]; };
-  const fl = px(box, 0, 0), fr = px(box, 1, 0);
-  if (!fl || !fr) return null;
-  const sl = px(`${box}Side`, 0, 0), sr = px(`${box}Side`, 1, 0);
-  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const width = d(fl, fr), near = width * 0.25;
-  if (sl && sr) {
-    // side on the left: its right top corner meets the front's left; on the right: its left meets the front's right
-    if (d(sr, fl) < near) return [sl, fl, fr];
-    if (d(sl, fr) < near) return [sr, fr, fl];
-  }
-  return [fl, fl, fr];                                    // front only: no side band
+// The lids (owner 2026-12-06: they looked odd). Only the small top box has one: the big box's top is under the small
+// box, so it bursts light from the seam instead (box zones). The lid is built in stage px and drawn on the wall AND
+// the right wall strip, so it runs on round the room corner the tower straddles instead of being cut there.
+function stageMap(env, w, h) {
+  const q = env?.zone?.quad;
+  if (!q || !env?.from) return null;
+  return {
+    S: (zone, u, v) => { const p = env.from(zone, u, v); return p && unitToStage(q, p[0], p[1]); },
+    Z: ([x, y]) => { const [u, v] = stageToUnit(q, x, y); return [u * w, v * h]; },
+  };
 }
+function lidCorners(M) {
+  const fl = M.S('box1', 0, 0), fr = M.S('box1', 1, 0);
+  if (!fl || !fr) return null;
+  const sl = M.S('box1Side', 0, 0), sr = M.S('box1Side', 1, 0);
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const near = d(fl, fr) * 0.25;
+  if (sl && sr) {
+    if (d(sr, fl) < near) return [sl, fl, fr];            // side on the left
+    if (d(sl, fr) < near) return [sr, fr, fl];            // side on the right
+  }
+  return [[fl[0], fl[1] - 1], fl, fr];
+}
+function drawLid(ctx, w, h, local, env, alpha) {
+  const pop = lidLift(local, 'box1');
+  if (pop <= 0.01) return;
+  const M = stageMap(env, w, h), lid = M && lidCorners(M);
+  if (!lid) return;
+  const bl = M.S('box1', 0, 1), boxH = bl ? Math.hypot(bl[0] - lid[1][0], bl[1] - lid[1][1]) : 200;
+  const wob = wobbleOf(local, 'box1');
+  boxLidPop(ctx, M.Z, lid, boxH * (0.55 * pop + 0.05 * Math.abs(wob)), -0.07 * pop + 0.03 * wob, alpha);
+}
+function boxLidPop(ctx, Z, [A, B, Cc], lift, tilt, alpha) { giftLid(ctx, Z, A, B, Cc, lift, tilt, COLORS.box1[0], alpha); }
 
 /** Lids popping, ears and tails peeking: the pets are inside (wall zone, just above the box tops). */
 function drawPets(ctx, w, h, local, env, t, alpha) {
   const P = (zone, u, v, fb) => { const [x, y] = from(env, zone, u, v, fb); return [x * w, y * h]; };
-  for (const box of ['box2', 'box1']) {
-    const lid = lidCorners(env, box, w, h);
-    if (!lid) continue;
-    const wob = wobbleOf(local, box), pop = lidLift(local, box);
-    // WP-19: a smaller, straighter pop that stays on the wall: the old swing (0.16 h up, 0.28 rad) crossed the room
-    // corner beside the tower and was cut there (owner photo: "a purple/blue rectangle above the top box, clipped").
-    const lift = h * (0.09 * pop + 0.012 * Math.abs(wob));
-    const tilt = 0.1 * pop * (box === 'box1' ? -1 : 1) + 0.04 * wob;
-    const span = Math.hypot(lid[2][0] - lid[1][0], lid[2][1] - lid[1][1]);
-    const right = Math.max(lid[0][0], lid[1][0], lid[2][0]) + span * Math.abs(tilt) * 0.6, left = Math.min(lid[0][0], lid[1][0], lid[2][0]) - span * Math.abs(tilt) * 0.6;
-    const dx = right > w * 0.99 ? w * 0.99 - right : left < w * 0.01 ? w * 0.01 - left : 0;
-    const L = lid.map(([x, y]) => [x + dx * pop, y]);
-    boxLid(ctx, L[0], L[1], L[2], lift, tilt, COLORS[box][0], alpha);
-  }
+  drawLid(ctx, w, h, local, env, alpha);
   for (const [kind, zone, u, a, b, clipId = CLIP_OF[kind]] of PEEKS) {
     if (local < a - 0.2 || local > b + 0.4) continue;
     const box = zone.slice(0, 4);
@@ -322,6 +337,8 @@ export default {
           wrapSweep(ctx, w, h, local, { p, face: f.face, color: f.top ? 'rose' : 'gold', alpha: A * build * (fin > 0 ? 0.4 : 0.7) });
         }
         boxOpen(ctx, w, h, bt, { open: (C.env(local, openCue, C.at(openCue) + 8, 0.6, 3) + 0.6 * fin) * (f.face === 'side' ? 0.7 : 1), color: COLORS[f.box][1], alpha: A * build });
+        // The big box can't lose its lid (the small box sits on it): its burst is light flooding out of the seam
+        if (!f.top) seamBurst(ctx, w, h, lidLift(local, 'box2'), COLORS.box2[1], A);
         ctx.restore();
         break;
       }
@@ -367,6 +384,7 @@ export default {
         const quiet = C.env(local, 'cut', 'finale', 1.5, 1.5);
         const level = clamp((local - C.at('box1-open')) / 4) * (0.65 + 0.35 * fin) * (1 - 0.6 * quiet);
         stripToyRain(ctx, w, h, soft, { alpha: A, level, k: pixelAspect(env, w, h) });
+        drawLid(ctx, w, h, local, env, A);              // the part of the lid past the room corner
         break;
       }
       case 'stage':
