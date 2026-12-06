@@ -81,6 +81,7 @@ Generated 2026-11-17 for this show; original recordings, owned by the account ho
 | `s04-sfx-rummage` (12 s loop), `s04-sfx-tumble`, `s04-sfx-wobble`, `s04-sfx-flurry` | ElevenLabs Sound Effects v2, same flow, 1 take each | original | soft box-search layers for s04 (SCRIPT §06) |
 | `s09-twinkle.mp3`: celesta / music-box *Twinkle, Twinkle, Little Star* (trad. melody, PD composition), 24 s, 120 bpm 4/4 (WP-15; replaces `s09-hold-bells` in s09) | ElevenLabs Music v2.5, flow "CMS WP-06 sound effects", node "s09 Twinkle (WP-15)", 1 take, 360 credits | original arrangement | the mix splices it (`tools/master-mix.js` MUSIC): the hold loops one 6-bar melody pass, original file 4.97–16.97 s (seam spectral match 0.92, 0.3 dB) |
 | `s04-sfx-march` (2.5 s, wooden toy-soldier "tock" steps), `s04-sfx-hop` (3 s, one soft cookie hop) (WP-15) | ElevenLabs Sound Effects v2, same flow, 1 take each (8 + 17 credits) | original | the Nutcracker's march (box2-open +0.4) and the Gingerbread Man's hop (finale +0.4) |
+| 8 firework sounds, `s10-fw-<name>.mp3` (launch-a/b, burst-s/m/l, crackle, willow, crown; SCRIPT §06) (WP-17b) | ElevenLabs Sound Effects v3, flow "CMS WP-17b firework sfx" (`PsrFTxak7jIA2rQ6xpCP`), generated 2026-12-06, 1 take each (≈ 69 credits) | original | soft, distant, rounded attacks; placed per shell by `tools/master-mix.js` under the music |
 
 ## Star-swarm portraits (2026-11-18)
 

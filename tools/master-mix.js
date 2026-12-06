@@ -201,6 +201,26 @@ function suddenJumps(file, top = 8) {
   return picked.sort((a, b) => a[0] - b[0]);
 }
 
+// WP-17b: in every s10 bar the firework bus's peak stays at least `margin` dB under the (ducked) music's peak.
+// One bar = 4 beats at the s10 track's 159 bpm. Bars where the music is near silent (< −50 dBFS) are skipped.
+const FW_CHECK = { rate: 16000, bar: (4 * 60) / 159, margin: 0, floor: -50 };
+function fwUnderMusic(fwFile, musFile) {
+  const read = (f) => { const b = fs.readFileSync(f); return new Float32Array(b.buffer, b.byteOffset, b.length >> 2); };
+  const fw = read(fwFile), mus = read(musFile);
+  const n = Math.round(FW_CHECK.bar * FW_CHECK.rate), db = (x) => 20 * Math.log10(Math.max(x, 1e-9));
+  const over = []; let bars = 0, closest = -Infinity;
+  for (let i = 0; i + n <= Math.min(fw.length, mus.length); i += n) {
+    let pf = 0, pm = 0;
+    for (let k = i; k < i + n; k++) { pf = Math.max(pf, Math.abs(fw[k])); pm = Math.max(pm, Math.abs(mus[k])); }
+    if (pf < 1e-6 || db(pm) < FW_CHECK.floor) continue;
+    bars++;
+    const d = db(pf) - db(pm);
+    closest = Math.max(closest, d);
+    if (d > -FW_CHECK.margin) over.push([i / FW_CHECK.rate, d]);
+  }
+  return { bars, over, closest };
+}
+
 // ---------- main ----------
 (async () => {
   const src = opt('src'), out = opt('out');
@@ -287,17 +307,24 @@ function suddenJumps(file, top = 8) {
     fc.push(`${list.join('')}amix=inputs=${list.length}:normalize=0:duration=longest[${name}]`);
   };
   mixBus('mus0', bus.music); mixBus('voc', bus.voice); mixBus('sfx0', bus.sfx); mixBus('fw0', bus.fw);
-  fc.push(`[fw0]${FW.bus}[fw]`, `[sfx0][fw]amix=inputs=2:normalize=0:duration=longest[sfx]`);   // WP-17b: firework bus
+  // WP-17b: firework bus. Copies of it and of the ducked music over s10 go to two check stems (FW_CHECK below).
+  const s10a = s10.start, s10b = s10.start + s10.duration;
+  const stem = (n) => `asplit=2[${n}][${n}k];[${n}k]atrim=${s10a}:${s10b},asetpts=N/SR/TB,aresample=${FW_CHECK.rate},pan=mono|c0=0.5*c0+0.5*c1[${n}chk]`;
+  fc.push(`[fw0]${FW.bus},${stem('fw')}`, `[sfx0][fw]amix=inputs=2:normalize=0:duration=longest[sfx]`);
   const exprFile = path.join(out, 'duck-expr.txt');
   fs.writeFileSync(exprFile, duckExpr(speech));
-  fc.push(`[mus0]volume='${fs.readFileSync(exprFile, 'utf8')}':eval=frame[mus]`);
+  fc.push(`[mus0]volume='${fs.readFileSync(exprFile, 'utf8')}':eval=frame,${stem('mus')}`);
   fc.push(`[mus][voc][sfx]amix=inputs=3:normalize=0:duration=longest,apad,atrim=0:${total}[mix]`);
   const graph = path.join(out, 'graph.txt');
   fs.writeFileSync(graph, fc.join(';\n'));
 
   const premaster = path.join(out, 'premaster.wav');
-  console.log(`mixing ${inputs.length} inputs (${bus.music.length} music, ${bus.voice.length} voice, ${bus.sfx.length} sfx) → ${fmt(total)}`);
-  ffmpeg([...fa, '-filter_complex_script', graph, '-map', '[mix]', '-ar', String(RATE), '-c:a', 'pcm_f32le', premaster]);
+  console.log(`mixing ${inputs.length} inputs (${bus.music.length} music, ${bus.voice.length} voice, ${bus.sfx.length} sfx, ${bus.fw.length} firework) → ${fmt(total)}`);
+  const stemFile = (n) => path.join(out, `check-${n}.f32`);
+  ffmpeg([...fa, '-filter_complex_script', graph, '-map', '[mix]', '-ar', String(RATE), '-c:a', 'pcm_f32le', premaster,
+    '-map', '[fwchk]', '-f', 'f32le', stemFile('fw'), '-map', '[muschk]', '-f', 'f32le', stemFile('mus')]);
+  const fwBars = fwUnderMusic(stemFile('fw'), stemFile('mus'));
+  for (const n of ['fw', 'mus']) fs.rmSync(stemFile(n), { force: true });
 
   // two-pass loudness normalisation (linear when possible: keeps the music's dynamics)
   const meas = ffLog(['-i', premaster, '-af', `loudnorm=I=${MASTER.I}:TP=${MASTER.TP}:LRA=${MASTER.LRA}:print_format=json`, '-f', 'null', '-']);
@@ -328,10 +355,12 @@ function suddenJumps(file, top = 8) {
   const rep = [
     `# Master-mix report`, '',
     `- Length ${fmt(len)} (timeline ${fmt(total)}); integrated ${I} LUFS (target ${MASTER.I}); true peak ${TP} dBTP (limit ${MASTER.TP}).`,
-    `- Inputs: ${bus.music.length} music, ${bus.voice.length} voice lines, ${bus.sfx.length} sound effects.`,
+    `- Inputs: ${bus.music.length} music, ${bus.voice.length} voice lines, ${bus.sfx.length} sound effects, ${bus.fw.length} firework sounds (${(SHELLS || []).length} shells)`,
     `- Missing sources: ${uniqMissing.length ? uniqMissing.join(', ') : 'none'}.`,
     `- Voice overlaps: ${overlaps.length ? '' : 'none'}`, ...overlaps.map((o) => `  - ${o}`),
     `- Lines running past their scene's end: ${pastScene.length ? pastScene.join(', ') : 'none'}.`,
+    `- Fireworks under the music (s10, per bar of ${FW_CHECK.bar.toFixed(2)} s: firework peak ≤ music peak ${FW_CHECK.margin} dB): ${fwBars.over.length ? `${fwBars.over.length} of ${fwBars.bars} bars over, listen here` : `all ${fwBars.bars} bars under (closest ${fwBars.closest.toFixed(1)} dB)`}`,
+    ...fwBars.over.map(([t, d]) => `  - ${fmt(s10a + t)} firework peak ${d >= 0 ? '+' : ''}${d.toFixed(1)} dB vs the music`),
     `- Sudden jumps (10 ms level vs the previous 0.5 s; listen here): ${jumps.length ? '' : 'none over 6 dB'}`,
     ...jumps.map(([t, d]) => `  - ${fmt(t)} +${d.toFixed(1)} dB (${scenes.find((s) => t >= s.start && t < s.start + s.duration)?.id || ''})`),
     '', '| Show time | Scene | Line | Length |', '|---|---|---|---|',
@@ -363,4 +392,5 @@ function suddenJumps(file, top = 8) {
   fs.rmSync(premaster, { force: true });
   const ok = Math.abs(len - total) < 0.2 && TP <= MASTER.TP + 0.5;
   if (!ok) { console.error('check failed: length or peak out of range'); process.exit(1); }
+  if (fwBars.over.length) { console.error(`check failed: fireworks louder than the music in ${fwBars.over.length} bar(s) (report.md)`); process.exit(1); }
 })().catch((e) => { console.error(e.stderr ? String(e.stderr).slice(-2000) : e); process.exit(1); });

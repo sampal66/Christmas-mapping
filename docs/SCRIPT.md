@@ -217,19 +217,22 @@ specific extras only if something sounds off or is missing). Flow "CMS WP-06 sou
 | s07-sfx-settle | s07 · settle | soft glowing chime as the star settles | 2 |
 | s10-sfx-sleigh | s10 · sleigh | sleigh bells crossing left → right under the music | 6 |
 
-**WP-17b firework sounds (proposed, awaiting the owner's OK; not generated yet).** Placed by `tools/master-mix.js`
-from the s10 shell timetable (`SHELLS` in `s10-finale.js`) on their own bus, levelled under the music.
+**WP-17b firework sounds (generated 2026-12-06, owner OK "generate").** Flow "CMS WP-17b firework sfx"
+(`PsrFTxak7jIA2rQ6xpCP`), ElevenLabs Sound Effects v3 (`eleven_text_to_sound_v3`), `duration_seconds` set on each
+node, prompt influence 0.5, **1 take each** (no re-runs), ≈ 69 credits in all (estimate with 4 variations was 911, over the
+400 cap). Placed by `tools/master-mix.js` from the s10 shell timetable (`SHELLS` in `s10-finale.js`) on their own bus,
+levelled under the music. Not yet listened to: check them by ear in the s10 preview.
 
-| Id | Sound | ≈ s | Placed |
-|---|---|---|---|
-| s10-fw-launch-a | soft firework launch: short rising whistle-hiss, distant, gentle attack | 1.2 | every launch (alternating) |
-| s10-fw-launch-b | soft launch thump + short airy rise, distant | 1.0 | every launch (alternating) |
-| s10-fw-burst-s | small distant burst, rounded and muffled, no sharp crack | 1.5 | small shells |
-| s10-fw-burst-m | medium distant burst, warm low pop with a soft sizzle | 2.0 | most shells |
-| s10-fw-burst-l | large distant burst, deep rounded boom, soft attack, long tail | 3.0 | big shells |
-| s10-fw-crackle | gentle glitter crackle tail, fine sparkling fizz fading out | 3.0 | glitter and chrysanthemum shells |
-| s10-fw-willow | soft hissing willow cascade, falling shimmer | 4.0 | willow canopies |
-| s10-fw-crown | deep soft-attack boom swelling into a long warm crackle | 5.0 | the gold crown |
+| Id | Sound | ≈ s | Placed | Generation |
+|---|---|---|---|---|
+| s10-fw-launch-a | soft firework launch: short rising whistle-hiss, distant, gentle attack | 1.2 | every launch (alternating) | `iraqurVnJ2bmpkPTgDk8` |
+| s10-fw-launch-b | soft launch thump + short airy rise, distant | 1.0 | every launch (alternating) | `V32MDUYSLlO53wfi9kPH` |
+| s10-fw-burst-s | small distant burst, rounded and muffled, no sharp crack | 1.5 | small shells | `GYQGrRuKt0OBSlLhrciS` |
+| s10-fw-burst-m | medium distant burst, warm low pop with a soft sizzle | 2.0 | most shells | `ZRaMKV9c5TSziahNrHrz` |
+| s10-fw-burst-l | large distant burst, deep rounded boom, soft attack, long tail | 3.0 | big shells | `tjcDmByNXkdpqwJzwF6m` |
+| s10-fw-crackle | gentle glitter crackle tail, fine sparkling fizz fading out | 3.0 | glitter and chrysanthemum shells | `Elv6i2Wnji15ceiTbjy2` |
+| s10-fw-willow | soft hissing willow cascade, falling shimmer | 4.0 | willow canopies | `xxewh6RYkVuH3xLHQru0` |
+| s10-fw-crown | deep soft-attack boom swelling into a long warm crackle | 5.0 | the gold crown | `PoVK9PrGvOFVVK0ikMbe` |
 
 Before WP-17b, fireworks (s10) were visual only, with at most a soft musical swell. Cost ≈ 1.3k credits (12 effects ≈ 17 each,
 5 re-run with an explicit length setting because the model ignored lengths in the prompt; whistle 900).

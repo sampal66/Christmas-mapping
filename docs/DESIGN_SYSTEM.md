@@ -199,6 +199,7 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - **Show night (WP-18):** one big **Start show** button (≥ 64 px) first in the panel: plays + fullscreen in one tap. Everything else is in folding sections (closed by default) so the panel never needs a scroll, which would exit fullscreen on the iPad.
 
 ## Changelog
+- **2026-12-06** — §08: 8 soft, distant firework sounds for the s10 finale, placed per shell, on their own bus and kept under the music every bar (`master-mix.js` check) (WP-17b).
 - **2026-12-06** — §06: the tree never goes dark; mask-fitted mega-tree, build/peak/breath moves, s04 tree, story-scene breathing tree (WP-17).
 - **2026-12-06** — §06: night-sky arrivals/exits, comet-tail lost star, Milky Way rides; no spirals or galaxies (WP-22).
 - **2026-12-06** — §07: the gift boxes are live stages: pets in the cottage windows and door (WP-20).
