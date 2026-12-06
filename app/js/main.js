@@ -155,16 +155,26 @@ function applyTransforms() {
 }
 
 // ---------- stage scaling ----------
-let scale = 1;
+// The iPad screen (≈ 1.44:1) is squarer than the 1920×1080 stage, and it is mirrored to the projector as it is.
+// Letterboxed, a fifth of the wall's height was black bands the zones could never reach (owner, first calibration).
+// "Fill" stretches the stage to the whole screen: zones are calibrated on the wall through this same transform, so a
+// non-uniform scale costs nothing. Changing it (or the screen size, e.g. leaving fullscreen) moves the zones on the wall.
+let scale = 1, scaleY = 1;
+const FILL_KEY = 'christmas-mapping.fill.v1';
+let fillScreen = (() => { try { return localStorage.getItem(FILL_KEY) !== 'off'; } catch { return true; } })();
 function fitStage() {
-  scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
-  stage.style.transform = `translate(-50%,-50%) scale(${scale})`;
+  if (fillScreen) {
+    scale = window.innerWidth / STAGE_W; scaleY = window.innerHeight / STAGE_H;
+  } else {
+    scale = scaleY = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+  }
+  stage.style.transform = `translate(-50%,-50%) scale(${scale}, ${scaleY})`;
 }
 window.addEventListener('resize', fitStage);
 
 function toStage(e) {
   const r = stage.getBoundingClientRect();
-  return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale];
+  return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scaleY];
 }
 
 // ---------- handles ----------
@@ -469,6 +479,12 @@ $('cutBtn').addEventListener('click', jumpToCut);
 $('projStar').addEventListener('change', (e) => { setProjectedStar(e.target.checked); });
 $('autoHide').addEventListener('change', (e) => { saveShowOption('autoHide', e.target.checked); });
 $('autoFull').addEventListener('change', (e) => { saveShowOption('autoFull', e.target.checked); });
+$('fillScreen').checked = fillScreen;
+$('fillScreen').addEventListener('change', (e) => {
+  fillScreen = e.target.checked;
+  try { localStorage.setItem(FILL_KEY, fillScreen ? 'on' : 'off'); } catch { /* ignore */ }
+  fitStage(); renderHandles();
+});
 $('syncBtn').addEventListener('click', () => toggleSync());
 $('sceneSelect').addEventListener('change', (e) => { if (e.target.value !== '') jumpTo(Number(e.target.value)); e.target.value = ''; });
 $('seekBar').addEventListener('input', () => { seeking = true; });
@@ -660,6 +676,7 @@ const gHandles = () => { const st = gStepNow(); const z = st?.zone && (zoneById(
 const CORNER = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
 
 function startGuided() {
+  enterFullscreen();               // calibrate at the show's screen size: the stage fills the screen
   if (!confirm('Build the zones from the room survey (Room model → Setup) and fix them zone by zone? Corrections you made before are kept.')) return;
   modelBase = defaultLayout();                     // fresh: the survey may have changed since this page loaded
   const old = layout;
@@ -769,6 +786,7 @@ function exitGuided() {
 
 // Show night: just the corner markers and the star; a knocked tripod is fixed by shifting everything together.
 function startRecheck() {
+  enterFullscreen();
   if (guided) exitGuided();
   recheck = true; activeHandle = null;
   setMode('calibrate');

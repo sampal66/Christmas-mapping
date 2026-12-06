@@ -56,6 +56,10 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
 - **Family portrait:** built in. The finale forms a star-swarm portrait of the family from light points in
   `js/scenes/family-portrait.js` (made once from a family photo with `tools/portrait.js`; the photo is not in the repo).
   No media-pack photo is needed.
+- **Fill the whole screen** (bottom of the panel, on by default): the iPad screen is squarer than 16:9, so a letterboxed
+  stage left black bands above and below on the wall. Fill stretches the stage to the whole screen. Calibrate in
+  **fullscreen** (Guided and Quick re-check switch to it), because the show plays fullscreen and a different screen size
+  shifts the zones. Changing the option means recalibrating.
 - Hide the controls with **Hide ✕**. Tap the top-left corner to bring them back. Keys: `1/2/3` switch modes,
   `h` toggles the controls, the arrows nudge.
 
