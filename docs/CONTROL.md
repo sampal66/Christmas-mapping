@@ -64,6 +64,8 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
 
+- **2026-12-06 · WP-09b follow-up** (owner on the wall, after PR #28 merged): draggable Mapper panel + floating Setup card over the guides (`drag.js`), gift box front+side as one object (`boxN+`, 6 points), zone help text (`zoneHelp`). Media pack picker without `accept` (iPad greyed out .m4a). sw.js v36. Smoke PASS; pre-check not re-run (no draw change).
+
 - **2026-12-06 · WP-09b** — 0 credits. Calibrate → **Guided ▶** (`guided.js`, wired in main.js): rebuilds zones from the saved survey + hand offsets, then wall → floor line (backdrop bottom edge) → tree mask from tip → star (s03 warm star; centre = surveyed topper, checked 0.4 px) → box2/box1 front+side (move-whole first: small box may be off-centre) → right strip → occluders → Checks (floor/tower margins + paused s03/s05/s07/s10 frames on the wall). **Quick re-check** (markers + star, shift-all pad). Play auto-hides the panel. Box defaults = the built boxes (owner): big 0.40, small 0.35 centred (BOX_SPECS v2, tower top 1.54 m). sw.js v35. Smoke + pre-check PASS.
   Offsets: every hand edit (guided or free-form) is a per-corner delta over `layoutFromModel` in `christmas-mapping.offsets.v1`; Room model *Use in Mapper* applies them (re-measure keeps them, checked headless), Reset zone drops them. Occluder mask deltas only survive while the point count matches.
   **Left (owner):** run Room model → Setup on the wall, export room-setup.json, then Guided on the wall; WP-09 rehearsal checklist next.

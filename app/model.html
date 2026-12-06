@@ -61,6 +61,14 @@
     .filebtn input { display: none; }
     #guideOverlay { position: fixed; inset: 0; z-index: 100; background: #000; display: flex; align-items: center; justify-content: center; }
     #guideOverlay[hidden] { display: none; }
+    /* While the guides are projected, the Setup card floats over them and can be dragged by its title (WP-09b). */
+    #setup.floating { position: fixed; left: 16px; top: 16px; width: min(380px, 92vw); max-height: 80vh; overflow: auto; z-index: 101;
+      background: rgba(18, 22, 34, .94); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+    #setup.floating h2 { cursor: grab; touch-action: none; }
+    #setup.mini > :not(h2) { display: none; }
+    #setup .floatonly { display: none; } #setup.floating .floatonly { display: inline-block; }
+    #setup .hbtns { display: flex; gap: 6px; }
+    .grip { opacity: .55; }
     #guideCanvas { width: min(100vw, calc(100vh * 16 / 9)); height: auto; border-radius: 0; }
   </style>
 </head>
@@ -82,7 +90,7 @@
     </div>
     <aside>
       <section id="setup">
-        <h2><span>Setup · <span id="setupStep"></span></span><button id="setupRestart" title="Start the setup again">Restart</button></h2>
+        <h2><span><span class="grip">⠿</span> Setup · <span id="setupStep"></span></span><span class="hbtns"><button id="setupMin" class="floatonly" title="Fold the card">–</button><button id="setupClose" class="floatonly" title="Stop projecting the guides">✕ Close guides</button><button id="setupRestart" title="Start the setup again">Restart</button></span></h2>
         <div id="setupDots"></div>
         <div id="setupCard"></div>
         <div class="row"><button id="setupBack">Back</button><button id="setupSkip">Skip / not sure</button><button class="primary" id="setupNext">Next</button></div>

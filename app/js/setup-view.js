@@ -5,6 +5,7 @@ import { analyse, rankSpots, suggestBoxes, tradeOffs, TREE_TOLERANCE } from './s
 import { projectorCamera, makeCamera, rayDir } from './stage-model.js';
 import { unitToStage } from './homography.js';
 import { loadSetup, saveSetup, clearSetup } from './model-store.js';
+import { makeDraggable } from './drag.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -30,7 +31,7 @@ const STEPS = [
   { id: 'spots', phase: 'A', title: 'Candidate spots', diagram: 'top',
     text: 'The app tried a grid of tripod spots and lens heights inside your tripod area and ranks them by the tree shadow on the dogs\' floor, coverage, keystone and whether the lens can fill the frame. Tap <b>Try</b> to see one in the views, then put the tripod there.' },
   { id: 'guides', phase: 'A', title: 'Live wall guides', diagram: 'top',
-    text: 'Projector on, aimed at the wall. <b>Project guides</b>: a border and level grid (square and level the image), the <b>stage target</b> (green: the floor the dogs need, blue: the tower top) and the <b>predicted shadow</b> (red dashes). Move the tripod until the frame reaches the wall edges and the <b>real</b> tree shadow stays off the green. Tap the picture to come back, then <b>Lock spot</b>.' },
+    text: 'Projector on, aimed at the wall. <b>Project guides</b>: a border and level grid (square and level the image), the <b>stage target</b> (green: the floor the dogs need, blue: the tower top) and the <b>predicted shadow</b> (red dashes). Move the tripod until the frame reaches the wall edges and the <b>real</b> tree shadow stays off the green. Drag the Setup card out of the way by its title; <b>✕ Close guides</b> brings the page back. Then <b>Lock spot</b>.' },
   { id: 'throw', phase: 'A', title: 'Throw check', diagram: 'top',
     text: '<b>Project white frame</b>, then measure the lit frame\'s width on the wall, straight across through its middle. The app works out the throw ratio from it and the lens distance.' },
   { id: 'lens', phase: 'B', title: 'Lens position', diagram: 'top', text: `Measure to the centre of the lens. ${ORIGIN}`,
@@ -53,6 +54,7 @@ const STEPS = [
   { id: 'report', phase: 'B', title: 'Report', diagram: null, text: 'What the show will get from this spot and these measurements.' },
 ];
 
+let cardDrag, guideKind = null, cardHome = null;
 let api, setup, spotCache = { key: '', list: [] }, boxCache = { key: '', list: [] };
 const model = () => api.model;
 
@@ -64,12 +66,20 @@ export function initSetup(a) {
   $('setupNext').addEventListener('click', () => go(setup.step + 1));
   $('setupSkip').addEventListener('click', () => { (setup.unsure ||= {})[STEPS[setup.step].id] = true; go(setup.step + 1); });
   $('setupRestart').addEventListener('click', () => { if (confirm('Start the setup again? Measurements stay in the model.')) { clearSetup(); setup = { step: 0 }; go(0); } });
-  $('guideOverlay').addEventListener('click', closeGuides);
+  // While the guides are projected the Setup card floats over them (drag it by its title; owner: closing and reopening
+  // the guides for every change was slow). Tapping the picture no longer closes it: use the card's Close guides.
+  cardDrag = makeDraggable($('setup'), $('setup').querySelector('h2'), 'christmas-mapping.setup-card-pos.v1',
+    { enabled: () => $('setup').classList.contains('floating') });
+  $('setupClose').addEventListener('click', closeGuides);
+  $('setupMin').addEventListener('click', () => {
+    const min = $('setup').classList.toggle('mini');
+    $('setupMin').textContent = min ? '▢' : '–';
+  });
   renderCard();
 }
 
 /** Called by the page after any model change, so the open card's live checks follow. */
-export function refreshSetup() { renderChecks(); }
+export function refreshSetup() { renderChecks(); redrawGuides(); }
 
 function go(i) {
   setup.step = Math.min(Math.max(0, i), STEPS.length - 1);
@@ -77,7 +87,7 @@ function go(i) {
   renderCard();
 }
 
-function changed() { api.changed(); renderChecks(); }
+function changed() { api.changed(); renderChecks(); redrawGuides(); }
 
 // ---------- card ----------
 function renderCard() {
@@ -323,13 +333,32 @@ export async function importSetup(file) {
 function openGuides(kind) {
   const ov = $('guideOverlay');
   ov.hidden = false;
-  const c = $('guideCanvas'), ctx = c.getContext('2d');
-  drawGuides(ctx, c.width, c.height, kind);
+  guideKind = kind;
+  redrawGuides();
+  // Float the Setup card over the picture (inside the overlay, so it stays visible in fullscreen).
+  const card = $('setup');
+  if (!cardHome) { cardHome = document.createComment('setup card'); card.before(cardHome); }
+  ov.appendChild(card);
+  card.classList.add('floating');
+  cardDrag.load();
   (ov.requestFullscreen || ov.webkitRequestFullscreen)?.call(ov)?.catch?.(() => {});
+}
+
+// The guides follow every change made on the floating card (Try a spot, a new measurement…).
+function redrawGuides() {
+  if (!guideKind || $('guideOverlay').hidden) return;
+  const c = $('guideCanvas');
+  drawGuides(c.getContext('2d'), c.width, c.height, guideKind);
 }
 
 function closeGuides() {
   $('guideOverlay').hidden = true;
+  guideKind = null;
+  const card = $('setup');
+  if (cardHome) cardHome.after(card);
+  card.classList.remove('floating', 'mini');
+  $('setupMin').textContent = '–';
+  Object.assign(card.style, { left: '', top: '', right: '', bottom: '', maxHeight: '' });
   if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
 }
 
@@ -375,7 +404,7 @@ export function drawGuides(ctx, W, H, kind) {
   const lbl = toStage(x0, top);
   ctx.fillText('STAGE TARGET: keep the real shadow off the green', Math.min(lbl[0], W - 860), Math.max(60, lbl[1] - 20));
   ctx.fillStyle = '#ff9aa4'; ctx.fillText('predicted shadow', 40, 70);
-  ctx.fillStyle = '#ffd54f'; ctx.fillText('tap to close', W - 260, H - 40);
+  ctx.fillStyle = '#ffd54f'; ctx.fillText('close: ✕ on the Setup card', W - 470, H - 40);
 }
 
 // ---------- small diagrams (schematic, not to scale) ----------

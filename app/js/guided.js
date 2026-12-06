@@ -59,6 +59,9 @@ export function recordOffset(offs, base, cur) {
 // ---------- the guided steps ----------
 const corners = () => [0, 1, 2, 3].map((i) => ({ kind: 'corner', index: i }));
 const move = { kind: 'move', index: 0 };
+const boxHandles = () => [move, ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: 'gcorner', index: i }))];
+/** The zones a step draws and moves (a gift box step has two). */
+export const stepZones = (step) => step.zones || (step.zone ? [step.zone] : []);
 // Mask points from the top down (the tree from its tip), left before right at the same height.
 const maskTopDown = (z) => (z.mask || []).map(([u, v], i) => ({ u, v, i })).sort((a, b) => a.v - b.v || a.u - b.u)
   .map(({ i }) => ({ kind: 'mask', index: i }));
@@ -76,11 +79,13 @@ export function guidedSteps(layout) {
     tip: 'Start at the tip and work down: each point onto the edge of the real branches. Keep the outline just inside the tree.' });
   add({ id: 'star', zone: 'star', title: 'Star on the topper', handles: () => [move, ...corners()], preview: 'star',
     tip: 'Centre the projected star on the real gold topper (not on its shadow on the wall). Use the corners to size it to the topper.' });
-  for (const [id, what] of [['box2', 'Big gift box · front'], ['box2Side', 'Big gift box · side'], ['box1', 'Small gift box · front'], ['box1Side', 'Small gift box · side']]) {
-    add({ id, zone: id, title: what, handles: () => [move, ...corners()],
-      tip: id.startsWith('box1')
-        ? 'The small box may sit off-centre (toward the back-right). Move the whole face onto it first, then fix each corner.'
-        : 'Move the whole face onto the box first, then put each corner on the real box corner.' });
+  // Each gift box is one object (owner): front + side share their near vertical edge, so six points and one move.
+  for (const [b, what] of [['box2', 'Big gift box'], ['box1', 'Small gift box']]) {
+    const tip = b === 'box1'
+      ? 'The small box may sit off-centre (toward the back-right). Move the whole box onto it first, then put each of the six points on its real corner.'
+      : 'Move the whole box onto it first, then put each of the six points on its real corner (the shared edge moves both faces).';
+    if (has(b) && has(`${b}Side`)) steps.push({ id: b, zone: `${b}+`, zones: [b, `${b}Side`], title: `${what} · front + side`, handles: boxHandles, tip });
+    else add({ id: b, zone: b, title: `${what} · front`, handles: () => [move, ...corners()], tip });
   }
   add({ id: 'rightStrip', zone: 'rightStrip', title: 'Right-wall strip', handles: corners,
     tip: 'Corners onto the usable part of the right wall (above the table, clear of the sconce).' });
@@ -93,6 +98,30 @@ export function guidedSteps(layout) {
   steps.push({ id: 'checks', zone: null, title: 'Checks', handles: () => [],
     tip: 'Preview the scenes on the wall: the dogs must stand clear of the tree shadow and of each other.' });
   return steps;
+}
+
+// ---------- what each zone is for (shown under the zone picker, owner: "to know where to put it") ----------
+const BOX_HELP = 'blacked out from the wall and lit as a present (and the snowy cottage in the story scenes); its top is where the cats sit.';
+export function zoneHelp(id) {
+  const help = {
+    wall: 'The whole main wall: sky, snow, curtains, fireworks. Corners on the real wall corners: ceiling at the top, the side edges, down to the sideboard/floor. Everything else is drawn on top of it.',
+    backdrop: 'The wall above the sideboard, from its left end to the right corner: the dogs walk here and the gift tower stands in it. Its bottom edge is the dogs\' floor: put it exactly on the front edge of the sideboard top. Top edge at the ceiling.',
+    stage: 'The sideboard\'s front (drawers): only a thin footlight strip. Top edge on the front edge of the sideboard top. It is usually off (below the picture).',
+    tree: 'The Christmas tree itself, lit with colour waves; it is blacked out from the wall behind it. Use Edit outline: points on the outer edge of the branches, from the tip down, just inside the tree so no light spills onto the wall.',
+    star: 'The gold topper: the star escapes from here and comes back here. Centre it on the real topper (not on its shadow on the wall) and size it to the topper.',
+    rightStrip: 'The strip of the right wall next to the corner: snow, the falling star, stockings. Corners on the clean part above the table, clear of the sconce.',
+    shadow: 'Where the tree\'s shadow falls on the wall. Nothing is ever drawn here: it only keeps the dogs out of it. Trace the real shadow (Test → White makes it easy to see).',
+    starShadow: 'Where the topper\'s shadow falls on the wall. Nothing is drawn here. Trace the real shadow.',
+  }[id];
+  if (help) return help;
+  const box = /^box(\d)(Side|\+)?$/.exec(id);
+  if (box) {
+    const which = box[1] === '2' ? 'Big gift box (bottom)' : 'Small gift box (top)';
+    if (box[2] === '+') return `${which}, front and side as one object: put the six points on its visible corners (the shared front edge, the front's right edge, the side's back edge against the wall). It is ${BOX_HELP}`;
+    return `${which}, ${box[2] ? 'the side facing the projector' : 'front face'}: corners on that face's real corners. It is ${BOX_HELP} Tip: "front + side" in the list edits both faces together.`;
+  }
+  if (/^obstacle\d+$/.test(id)) return 'The shadow of something that stays on the sideboard (plant, letter board…). Nothing is drawn here; the dogs keep clear of it. Trace its real shadow on the wall.';
+  return '';
 }
 
 // ---------- projected outlines ----------
