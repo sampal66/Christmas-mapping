@@ -1,7 +1,7 @@
 // 3D fireworks made of points: shells burst as true spheres, tilted rings or drooping willows, seen through a
 // perspective camera and turning slightly, so they read as objects in the sky (drone-show / real-firework look).
 // Safety (DESIGN_SYSTEM §06): the bloom ramps in over 0.4 s and fades over ≥ 2.5 s; no strobe, no flash.
-import { TAU, rand, clamp, glowSprite, easeInOutSine } from './util.js';
+import { TAU, rand, clamp, glowSprite, easeInOutSine, roundSprite } from './util.js';
 
 const dirCache = new Map();
 function shellDirs(type, n, seed, tilt) {
@@ -50,7 +50,7 @@ export function firework3d(ctx, w, h, t, opts = {}) {
     for (let j = 0; j < 6; j++) {
       const r = m * 0.009 * (1 - j / 8);
       ctx.globalAlpha = ga * alpha * 0.8 * (1 - j / 6);
-      ctx.drawImage(s, bx - r, ey + j * m * 0.018 - r, r * 2, r * 2);
+      roundSprite(ctx, s, bx, ey + j * m * 0.018, r);
     }
     ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
     return;
@@ -82,7 +82,7 @@ export function firework3d(ctx, w, h, t, opts = {}) {
         const r = m * (k ? 0.006 : 0.0095) * f;
         ctx.globalAlpha = ga * alpha * bloom * fade * depth * (k ? 0.3 : 1);
         const sp = i % 4 === 0 ? sAlt : sCore;
-        ctx.drawImage(sp, px - r, py - r, r * 2, r * 2);
+        roundSprite(ctx, sp, px, py, r);
       }
     }
   }

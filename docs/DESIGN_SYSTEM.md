@@ -49,7 +49,7 @@
 | Token | Hex | Use |
 |---|---|---|
 | `night` | `#000000` | masks, off-wall areas (doorway, ceiling spill) |
-| `dusk` | `#0E1430` | the dim night-sky base for scenes (LCD glow, §02) — value to be checked on the wall in WP-09 |
+| `dusk` | `#0E1430` | the dim night-sky base for scenes (LCD glow, §02). On the wall (owner, 2026-12-06) it lit up the room and the tree: drawn at 45 % by default (`?sky=dark`; `night` 22 %, `black` 0, `dusk` 100 %), stars unchanged |
 | `snow` | `#F4F7FF` | snow, highlights, outlines |
 | `gold` | `#FFC94A` | stars, ribbons, magic, the star |
 | `candle` | `#FFB066` | warm glows, firelight |
@@ -187,6 +187,7 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - **Show night (WP-18):** one big **Start show** button (≥ 64 px) first in the panel: plays + fullscreen in one tap. Everything else is in folding sections (closed by default) so the panel never needs a scroll, which would exit fullscreen on the iPad.
 
 ## Changelog
+- **2026-12-06** — §03: darker sky by default (`?sky=`), owner wall test (WP-19); points of light are drawn round on every zone.
 - **2026-12-06** — §05: s05 Mickey is a 1928 cartoon drawn in code on the old-film screen, not a star swarm (owner; WP-21).
 - **2026-12-06** — §10: Start show button + folded panel (WP-18).
 - **2026-12-06** — §06/§08: real, balanced firework sounds allowed in the s10 finale only (owner decision); flash limit unchanged.

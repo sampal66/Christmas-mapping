@@ -3,21 +3,21 @@
 // base. The strip canvas is tall and narrow with non-square pixels, so shapes are drawn through `squash` (x scaled by
 // the zone's pixel aspect) to keep their proportions.
 import { rgba, mix } from '../palette.js';
-import { TAU, rand, clamp, easeInOutSine, glowSprite, dot, additive } from './util.js';
+import { TAU, rand, clamp, easeInOutSine, glowSprite, dot, additive, zoneAspect, setZoneAspect } from './util.js';
 import { drawToy, TOY_NAMES } from './toys.js';
 import { aurora } from './cosmos.js';
 
-/** Pixel aspect of a zone (height-per-pixel ÷ width-per-pixel, from its quad): x sizes are multiplied by it. */
-export function pixelAspect(env, w, h) {
-  const q = env?.zone?.quad;
-  if (!q) return 1;
-  const sx = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) / w;
-  const sy = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) / h;
-  return sx > 0 && sy > 0 ? sy / sx : 1;
+/** Pixel aspect of the zone being drawn (height-per-pixel ÷ width-per-pixel on the wall): x sizes are multiplied by it.
+ * Since WP-19 the renderer sets it per zone (util.js setZoneAspect, incl. the iPad's fill-screen stretch). */
+export function pixelAspect() {
+  return zoneAspect();
 }
 
 function squash(ctx, x, y, k, fn) {
+  // the strip corrects whole shapes here, so the per-dot correction (setZoneAspect, WP-19) is off inside
+  const z = zoneAspect(); setZoneAspect(1);
   ctx.save(); ctx.translate(x, y); ctx.scale(k, 1); fn(); ctx.restore();
+  setZoneAspect(z);
 }
 
 /** s02: sparkles drifting slowly up the strip; `t` is the beat clock, so they surge a little on each beat. */

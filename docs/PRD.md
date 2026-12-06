@@ -140,6 +140,7 @@ Target ≈12 min (agreed range 10–15). The beat sheet, live-moment plan and cu
 | Tree too bright or green | Tree lights off until the finale; the flocked tips take colour well. |
 
 ## Changelog
+- **2026-12-06** — WP-19: C1 wall fixes (round points of light, s04 lid, darker sky); pre-check on the real layout.
 - **2026-12-06** — WP-21: C3 Mickey redrawn as a 1928 film cartoon.
 - **2026-12-06** — WP-18: M5 one-tap Start show.
 - **2026-12-06** — Safety: balanced firework sounds allowed in the s10 finale (owner decision).

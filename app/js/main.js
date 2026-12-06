@@ -7,6 +7,7 @@ import { scenes, holds, preshow, cutTime } from './scenes/index.js';
 import { skyBase, SKY_ZONES } from './scenes/common.js';
 import * as media from './media.js';
 import { clipsFrame } from './fx/clips.js';
+import { aspectOf, setZoneAspect } from './fx/util.js';
 import { IdleMusic } from './idle-music.js';
 import { makeDraggable } from './drag.js';
 import { zoneHelp, stepZones, loadOffsets, saveOffsets, applyOffsets, recordOffset, guidedSteps, drawGuidedZone, drawRecheck, layoutMargins,
@@ -314,6 +315,7 @@ function frame(now) {
     if (z.hidden) continue;
     const { ctx } = views.get(z.id);
     const [w, h] = z.res;
+    setZoneAspect(aspectOf(z, scale, scaleY));      // WP-19: points of light land round on the wall (every draw path)
     // Guided calibration: only the current step's zone, as a high-contrast outline; the quick re-check: markers only.
     if (mode === 'calibrate' && (guided || recheck)) {
       ctx.clearRect(0, 0, w, h);

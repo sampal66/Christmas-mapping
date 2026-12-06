@@ -2,7 +2,7 @@
 // (xLights / Light-O-Rama effects, Twinkly trees). Patterns are defined on the cone's surface (u = around,
 // 0..1; k = height, 0 tip → 1 base) in world angle, so they wrap round the tree and turn with real depth (back
 // points dimmer and smaller). Points only: the tree "eats light", so bold dots read better than washes.
-import { TAU, rand, clamp, glowSprite } from './util.js';
+import { TAU, rand, clamp, glowSprite, roundSprite } from './util.js';
 
 const coneCache = new Map();
 function cone(rings) {
@@ -101,7 +101,7 @@ export function megaTree(ctx, w, h, t, opts = {}) {
     for (let j = 0; j < arr.length; j += 4) {
       const r = arr[j + 2] * 1.7;
       ctx.globalAlpha = ga * alpha * arr[j + 3];
-      ctx.drawImage(sprite, arr[j] - r, arr[j + 1] - r, r * 2, r * 2);
+      roundSprite(ctx, sprite, arr[j], arr[j + 1], r);
     }
   }
   ctx.globalCompositeOperation = op;

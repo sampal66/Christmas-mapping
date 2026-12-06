@@ -55,6 +55,9 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
   `index.html?perf=portrait,toys,fireworks` (any of the three, or `all`). The choice is saved on the iPad, so the
   home-screen icon keeps it; `?perf=none` turns them off again. `portrait`: s10 family portrait 4,877 → 3,500 lights;
   `toys`: a third fewer s04 objects per toss wave; `fireworks`: a third fewer s10 shells (details in `js/perf.js`).
+- **Sky brightness** (WP-19): the night-sky blue is darker by default so the room and the tree stay dark. To try
+  another level on the wall, open `index.html?sky=night` (darker), `?sky=black` (stars only) or `?sky=dusk` (the old
+  blue); `?sky=dark` is the default. The choice is saved on the iPad.
 - **Gift-box tower:** the small box stands on the big one. Each box has two zones to calibrate, its front and its
   left side (`Gift box 1 · front`, `Gift box 1 · side`, …), so effects wrap round the corner.
 - **Family portrait:** built in. The finale forms a star-swarm portrait of the family from light points in

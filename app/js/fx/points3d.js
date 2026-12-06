@@ -2,7 +2,7 @@
 // perspective camera and turned slowly so its depth shows; shapes morph into each other point by point along
 // curved, staggered paths. Clouds are { p: Float32Array [x,y,z…], s: Float32Array sizes, n }, in unit space
 // (y down), roughly within ±size.
-import { TAU, rand, clamp, glowSprite, easeInOutSine } from './util.js';
+import { TAU, rand, clamp, glowSprite, easeInOutSine, roundSprite } from './util.js';
 
 const makeCloud = (n) => ({ n, p: new Float32Array(n * 3), s: new Float32Array(n).fill(1) });
 const offscreen = (w, h) => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h)
@@ -229,7 +229,7 @@ export function renderCloud(ctx, w, h, t, cloud, opts = {}) {
     for (let j = 0; j < arr.length; j += 4) {
       const r = arr[j + 2] * 2.2;
       ctx.globalAlpha = ga * alpha * arr[j + 3];
-      ctx.drawImage(sprite, arr[j] - r, arr[j + 1] - r, r * 2, r * 2);
+      roundSprite(ctx, sprite, arr[j], arr[j + 1], r);
     }
   }
   ctx.globalCompositeOperation = op;

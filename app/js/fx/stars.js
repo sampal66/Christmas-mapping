@@ -2,7 +2,7 @@
 // colours of the real spectral classes, with gentle scintillation. Also the story's lost star (warm gold-white, with
 // slowly turning spikes) and the morph between it and the five-point projected star.
 import { rgba } from '../palette.js';
-import { TAU, rand, clamp, glowSprite, easeInOutSine } from './util.js';
+import { TAU, rand, clamp, glowSprite, easeInOutSine, roundSprite, zoneAspect } from './util.js';
 import { projectedStar } from './bursts.js';
 
 // Blackbody colours of the spectral classes (after M. Charity, "What colour are the stars?"), slightly saturated so
@@ -60,7 +60,7 @@ export function drawStar(ctx, x, y, t, opts = {}) {
   const bright = mag > 0.55;
   const r = unit * (bright ? 14 + 46 * (mag - 0.55) / 0.45 : 3 + 12 * mag);
   ctx.globalAlpha = alpha * (0.35 + 0.65 * mag) * sc;
-  ctx.drawImage(starSprite(cls, bright), x - r, y - r, r * 2, r * 2);
+  roundSprite(ctx, starSprite(cls, bright), x, y, r);
 }
 
 /**
@@ -77,15 +77,15 @@ export function lostStar(ctx, x, y, t, { size = 60, alpha = 1, trail = null } = 
       const k = (i + 1) / trail.length;
       const r = size * 0.18 * k;
       ctx.globalAlpha = ga * alpha * 0.5 * k;
-      ctx.drawImage(sp, tx - r, ty - r, r * 2, r * 2);
+      roundSprite(ctx, sp, tx, ty, r);
     });
   }
   const pulse = 0.9 + 0.1 * Math.sin(t * 1.6);
   ctx.globalAlpha = ga * alpha * 0.85;
   const halo = size * 1.1;
-  ctx.drawImage(glowSprite('candle', 0.12), x - halo, y - halo, halo * 2, halo * 2);
+  roundSprite(ctx, glowSprite('candle', 0.12), x, y, halo);
   ctx.save();
-  ctx.translate(x, y); ctx.rotate(t * 0.12);
+  ctx.translate(x, y); ctx.scale(zoneAspect(), 1); ctx.rotate(t * 0.12);    // round on the wall (WP-19)
   for (let i = 0; i < 8; i++) {                           // spikes: 4 long, 4 short (diagonals)
     const L = size * (i % 2 ? 0.45 : 1) * pulse, wdt = Math.max(1.5, size * (i % 2 ? 0.02 : 0.03));
     const lg = ctx.createLinearGradient(0, 0, L, 0);
@@ -98,7 +98,7 @@ export function lostStar(ctx, x, y, t, { size = 60, alpha = 1, trail = null } = 
   ctx.restore();
   ctx.globalAlpha = ga * alpha;
   const core = size * 0.32 * pulse;
-  ctx.drawImage(starSprite('G', false), x - core, y - core, core * 2, core * 2);
+  roundSprite(ctx, starSprite('G', false), x, y, core);
   ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
 }
 
