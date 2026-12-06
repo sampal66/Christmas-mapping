@@ -12,7 +12,7 @@ import { BEATMAPS } from './beatmaps.js';
 import { from, beatClock, boxFace, BOX_ZONES, skyBase } from './common.js';
 import { PERF } from '../perf.js';
 import { stripToyRain, pixelAspect } from '../fx/strip.js';
-import { drawPetClip, aspectFix } from './stage.js';
+import { drawPetClip, aspectFix, frameReach } from './stage.js';
 
 const cues = [
   { t: 14.76, name: 'box1-open' },      // first burst: the full orchestra tumbles in
@@ -228,7 +228,10 @@ function drawGuests(ctx, w, h, local, env, alpha) {
     const up = clamp(Math.min(age / 0.4, (g.until + 0.4 - age) / 0.4));
     if (up <= 0.01) { drawClip(ctx, g.id, age, { alpha: 0 }); continue; }             // loads and seeks it early
     const [u, v] = from(env, g.zone, g.u, 0, [0.85, 0.6]);
-    const x = u * w, y = v * h, hh = h * g.h, dy = hh * (1 - easeOutBack(up)) * 1.05;
+    // On the real wall (owner layout 2026-12-06) the small box sits at the wall zone's right edge, past the room corner:
+    // keep the whole frame on the wall, as the peeks do (the Gingerbread Man's wide run frame included).
+    const hh = h * g.h, [rl, rr] = frameReach({ H: hh, k }, g.toy || 'guest', g.id);
+    const x = Math.max(rl + w * 0.005, Math.min(u * w, w * 0.995 - rr)), y = v * h, dy = hh * (1 - easeOutBack(up)) * 1.05;
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, w, y); ctx.clip();
     const ok = drawPetClip(ctx, { H: hh, k }, g.toy || 'guest', g.id, age, { x, y: y + dy, alpha });

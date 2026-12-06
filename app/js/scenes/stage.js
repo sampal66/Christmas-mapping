@@ -346,6 +346,13 @@ export function storyChimney(ctx, L, t, alpha) {
   chimneyPuff(ctx, 0, 0, t, { x: L.chimney.x, y: L.chimney.y, size: L.H * CHIMNEY_SIZE, alpha });
 }
 
+/** A clip's frame reach [left, right] in wall px from its feet, as drawPetClip draws it (FRAME: anchor x, fill, w/h). */
+export function frameReach(L, pet, id, scale = 1) {
+  const [cx, fill, ar = 1] = FRAME[id] || [0.5, 1, 1];
+  const fw = L.H * (PET_SIZE[pet] ?? GUEST_SIZE[pet] ?? 1) * scale / fill * ar * L.k;
+  return [cx * fw, (1 - cx) * fw];
+}
+
 /** Draws one clip of a pet with its feet (or `anchor`) at x, y. Returns false when the clip isn't available. */
 export function drawPetClip(ctx, L, pet, id, time, { x, y, flip = false, alpha = 1, loop = false, anchor, scale = 1 }) {
   const [cx, fill, , ay = 1] = FRAME[id] || [0.5, 1];
