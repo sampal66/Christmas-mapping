@@ -2,7 +2,9 @@
 // scene, so mechanical problems (missing clips, console errors, things drawn in the wrong place, timing, safety,
 // render cost) are caught before the owner reviews each scene by eye. Node + the preinstalled Playwright; no new deps.
 //
-// Usage: node tools/precheck.js [--mix master-mix.m4a] [--out precheck] [--no-flash] [--no-sheets]
+// Usage: node tools/precheck.js [--mix master-mix.m4a] [--layout mapping-layout.json] [--out precheck] [--no-flash] [--no-sheets]
+//   --layout: the Mapper's exported layout (Layout file → Export) instead of the default one, so placement and overlap
+//   checks use the real calibrated wall (WP-19). Keep the owner's file out of git unless they say otherwise.
 //   Writes <out>/report.md and <out>/sheet-<scene>.png (scratch output: precheck/ is git-ignored, never commit it).
 //   Exit code 1 on a failure: console error, missing clip or shell file, sw.js VERSION not bumped, flash check
 //   failure, two characters overlapping (WP-16), a cue outside its scene, or a mix whose length doesn't match the
@@ -24,6 +26,9 @@ const opt = (name, dflt) => { const i = args.indexOf(`--${name}`); return i >= 0
 const flag = (name) => args.includes(`--${name}`);
 const OUT = path.resolve(opt('out', path.join(ROOT, 'precheck')));
 const MIX = opt('mix', '');
+const LAYOUT_FILE = opt('layout', '');
+const LAYOUT = LAYOUT_FILE ? JSON.parse(fs.readFileSync(path.resolve(LAYOUT_FILE), 'utf8')) : null;
+if (LAYOUT && LAYOUT.version !== 1) { console.error(`--layout ${LAYOUT_FILE}: not a Mapper layout (version ${LAYOUT.version})`); process.exit(2); }
 const PROPOSAL = path.join(ROOT, 'docs/work-packages/WP-12-review-and-proposals.md');   // appended to the report when present
 
 const BUDGET_MS = 33;        // worst render ms per frame (headless software raster: real fps is checked on the iPad, WP-09)
@@ -42,7 +47,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>precheck</title>
 canvas.zone{position:absolute;left:0;top:0;transform-origin:0 0}</style><body><div id="stage"></div></body>`;
 
 // ---------- in-page renderer ----------
-async function pageSetup() {
+async function pageSetup(saved = null) {
   const PETS = ['alaska', 'connor', 'orion', 'gandalf'];
   // WP-14b: the public-domain guests get the same placement checks as the pets (their clip ids carry their name).
   const GUESTS = ['nutcracker', 'gingerbread', 'velveteen', 'rabbit'];
@@ -56,7 +61,10 @@ async function pageSetup() {
   preloadClips(CLIP_FILES);
   for (const until = performance.now() + 20000; clipsBusy() && performance.now() < until;) await new Promise((res) => setTimeout(res, 50));
   const { stageLayout } = await import('/js/scenes/stage.js');
+  const { aspectOf, setZoneAspect } = await import('/js/fx/util.js');
+  // the Mapper's own merge (main.js mergeDefaults): saved zones over the defaults, so new default zones survive
   const layout = defaultLayout();
+  if (saved) { const s = new Map(saved.zones.map((z) => [z.id, z])); layout.zones = layout.zones.map((z) => (s.has(z.id) ? { ...z, ...s.get(z.id) } : z)); }
   const byId = Object.fromEntries(layout.zones.map((z) => [z.id, z]));
   const timeline = new Timeline(scenes, []);
   const stage = document.getElementById('stage');
@@ -83,6 +91,7 @@ async function pageSetup() {
       const [w, h] = z.res;
       zoneNow = z.id;
       ctx.clearRect(0, 0, w, h);
+      setZoneAspect(aspectOf(z));
       ctx.save();
       if (z.mask) { ctx.beginPath(); z.mask.forEach(([u, v], i) => (i ? ctx.lineTo(u * w, v * h) : ctx.moveTo(u * w, v * h))); ctx.closePath(); ctx.clip(); }
       if (z.occlude) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); }
@@ -276,7 +285,7 @@ async function contactSheet(browser, scene, frames, file) {
   let flash, shell, mix, layoutMargin = {};
   try {
     await page.goto(`http://localhost:${server.address().port}/__precheck.html`);
-    await page.evaluate(pageSetup);
+    await page.evaluate(pageSetup, LAYOUT);
     layoutMargin = await page.evaluate(() => window.__pc.margin);
 
     // 1 · assembly: every scene drawn every SAMPLE s; which clips are asked for
@@ -431,7 +440,7 @@ async function contactSheet(browser, scene, frames, file) {
       `${table.length} scenes, ${asked.size} clips asked for, ${consoleErrors.length} console errors; sw.js ${shell.version}${shell.base ? ` (main ${shell.mainVersion}${shell.appChanged ? ', app changed' : ''})` : ''}, ${shell.shell} shell files`],
     ['2 · Script ↔ picture', ok(!scriptRows.length, true), `${lines.filter((l) => !l.id.includes('narrador')).length} on-stage lines; ${scriptRows.length} idle while speaking, ${offStage.length} speaker not drawn`],
     ['3 · Placement', ok(!placement.length, true), `${placement.length} flagged at cue +1 s; ${ears.length} clips with top-row content (ears, soft-faded by EAR_FADE)`],
-    ['3c · Overlaps', ok(!overlaps.length), `${overlaps.length} pairs of characters overlapping > ${OVERLAP * 100} % of the smaller one at cue +1 s (matte boxes); floor spare ${layoutMargin.floor} px, tower spare ${layoutMargin.tower} px`],
+    ['3c · Overlaps', ok(!overlaps.length), `${overlaps.length} pairs of characters overlapping > ${OVERLAP * 100} % of the smaller one at cue +1 s (matte boxes); floor spare ${layoutMargin.floor} px, window spare ${layoutMargin.tower} px (WP-20: cats in the cottage windows)${Math.min(layoutMargin.floor, layoutMargin.tower) < 0 ? ' ⚠ negative spare: the row does not fit this wall' : ''}`],
     ['3b · Frozen pets', ok(!longFrozen.length, true), `${longFrozen.length} stretches ≥ ${FROZEN_S} s where a pet holds a clip's last frame (longest ${longFrozen.length ? `${(longFrozen[0].to - longFrozen[0].from).toFixed(0)} s` : '–'})`],
     ['4 · Timeline', ok(!tl.length && (!mix || mix.ok)) + (voice.length ? ' ⚠️' : ''), `${fmt(total)} total, ${holdScenes.length} hold, cuts: ${cuts.join(', ')}; mix: ${mix ? `${fmt(mix.len)} ${mix.ok ? 'matches' : 'MISMATCH'}` : 'not supplied (--mix)'}`],
     ['5 · Safety', flash.skipped ? '–' : ok(!flash.failed), flash.skipped ? 'skipped (--no-flash)' : `worst ${flash.worstFlash} flashes/s (limit 3), max jump ${flash.worstJump.toFixed(2)} (limit 0.5), seams ${flash.seams.join(', ') || '–'}`],
@@ -441,6 +450,7 @@ async function contactSheet(browser, scene, frames, file) {
   const md = [
     `# Show pre-check — ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, '',
     `**Result: ${fail.length ? `FAIL (${fail.join(', ')})` : 'PASS'}**`, '',
+    `Layout: ${LAYOUT_FILE ? `\`${path.basename(LAYOUT_FILE)}\` (exported from the Mapper)` : 'default (`layout.js`)'}`, '',
     '| Check | | Notes |', '|---|---|---|', ...summary.map((r) => `| ${r.join(' | ')} |`), '',
   ];
   const sect = (title, rows) => { if (rows.length) md.push(`## ${title}`, '', ...rows.map((r) => `- ${r}`), ''); };

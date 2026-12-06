@@ -2,7 +2,7 @@
 // Bump VERSION whenever any shell file changes, or the iPad keeps serving the old copy.
 // The smoke test fails if a .html/.css/.js file in app/ is missing from SHELL.
 // Media-pack files live in IndexedDB, not here, and never go over the network.
-const VERSION = 'v38';
+const VERSION = 'v43';
 const CACHE = `christmas-mapper-${VERSION}`;
 const SHELL = [
   './',
@@ -40,6 +40,7 @@ const SHELL = [
   'js/fx/lines.js',
   'js/fx/tree.js',
   'js/fx/bursts.js',
+  'js/fx/sky-arrivals.js',
   'js/fx/stage.js',
   'js/fx/transitions.js',
   'js/fx/title.js',
@@ -53,7 +54,7 @@ const SHELL = [
   'js/fx/strip.js',
   'js/fx/stars.js',
   'js/fx/toys.js',
-  'js/fx/mickey-stars.js',
+  'js/fx/mickey-film.js',
   'js/fx/portrait-swarm.js',
   'js/fx/pet-portraits.js',
   'js/fx/cow-portrait.js',

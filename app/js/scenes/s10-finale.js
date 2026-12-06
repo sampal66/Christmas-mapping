@@ -3,7 +3,7 @@
 // A warm ripple from the lit star, footlights burst, a sparkle trail where the sleigh will fly, soft fireworks,
 // then the stars gather into the family portrait (a star-swarm portrait from one family photo: family-portrait.js) and
 // "¡Feliz Navidad!". Fades to the starfield (TREATMENT §04).
-import { cueSheet, beatGrid, megaTree, firework3d, sparkleBurst, footlights, boxFaces, towerGlow, snowfall,
+import { cueSheet, beatGrid, megaTree, firework3d, sparkleBurst, footlights, boxFaces, towerGlow, cottageFace, wrapSweep, snowfall,
   starHalo, projectedStar, loadFonts, portraitSwarm,
   cloudScatter, cloudSphere, cloudText, formation, renderCloud, sweepColors,
   glowSprite, dot, additive, glowStroke, easeInOutSine, clamp, rand, sparkFountain } from '../fx/index.js';
@@ -12,7 +12,7 @@ import { BEATMAPS } from './beatmaps.js';
 import { FAMILY_PORTRAIT } from './family-portrait.js';
 import { drawClip, preloadClips } from '../fx/clips.js';
 import { skyBase, stripSnow, from, beatClock, boxFace, BOX_ZONES } from './common.js';
-import { stageLayout, drawPets, drawGuest, preloadTracks, act, talk, PETS, aspectFix } from './stage.js';
+import { stageLayout, stagePets, drawPets, drawGuest, preloadTracks, act, talk, PETS, aspectFix } from './stage.js';
 import { curtains, curtainOpen } from '../fx/curtains.js';
 import { PERF } from '../perf.js';
 
@@ -33,38 +33,48 @@ const B = beatGrid(beats);
 const C = cueSheet(cues, B);
 const duration = 116;
 
-// Fireworks: 3D point shells (sphere, tilted ring, double, willow), launched so each bloom lands on a beat, across
-// open sky (left edge and right half; the tree is in between). They build like a real display (WP-11 review: the
-// finale felt sparse): singles every second beat → volleys on each downbeat → a barrage on every beat with gold
-// willow canopies → a crown of willows, then the sky clears for the pets' wave.
+// Fireworks (WP-17b): a real display's story, each bloom landing on a beat across open sky (left edge and right
+// half; the tree is in between): single shells every second beat → pairs on the downbeats → volleys → a quiet hang
+// with a heart for the tender bars → a barrage with gold willow canopies → the gold crown on the last downbeat, then
+// the sky clears for the pets' wave. Every shell rises from behind the tree or the gift tower (lx) with a trail.
+// SHELLS (below) is the timetable tools/master-mix.js places the firework sounds from, so sound and picture can't drift.
 const RISE = 1.0;
 const FIREWORKS = [];
 {
   const f0 = B.at(C.at('fireworks')).n + 2, fEnd = B.at(C.at('wave') - 2).n;
   const span = fEnd - f0;
+  const TYPES = ['peony', 'chrysanthemum', 'ring', 'double', 'crossette', 'glitter'];
   const shell = (n, i, o = {}) => {
     const left = o.left ?? rand(i + 0.1) < 0.25;
+    const type = o.type ?? TYPES[i % TYPES.length];
+    const x = o.x ?? (left ? 0.03 + rand(i + 0.2) * 0.12 : 0.56 + rand(i + 0.3) * 0.38);
     FIREWORKS.push({
-      t0: B.time(n) - RISE, rise: RISE, seed: i,
-      x: o.x ?? (left ? 0.03 + rand(i + 0.2) * 0.12 : 0.56 + rand(i + 0.3) * 0.38),
+      t0: B.time(n) - RISE, rise: RISE, seed: i, x,
+      lx: x < 0.5 ? 0.3 + rand(i + 0.8) * 0.12 : 0.8 + rand(i + 0.9) * 0.12,   // behind the tree / the boxes
       y: o.y ?? 0.12 + rand(i + 0.4) * 0.3,
       color: o.color ?? SHOW_HUES[i % SHOW_HUES.length],
       radius: o.radius ?? 0.14 + rand(i + 0.5) * 0.08,
-      type: o.type ?? ['peony', 'ring', 'double', 'willow'][i % 4],
+      type,
       tilt: 1.0 + rand(i + 0.6) * 0.45,                 // ring seen as a tilted ellipse, never edge-on
-      color2: o.color2 ?? (i % 4 === 3 ? 'candle' : 'snow'),
-      count: o.count ?? 90,
-      ...((o.type ?? ['peony', 'ring', 'double', 'willow'][i % 4]) === 'willow' && !o.color ? { color: 'gold', color2: 'candle' } : {}),
+      color2: o.color2 ?? (type === 'glitter' ? 'gold' : i % 4 === 3 ? 'candle' : 'snow'),
+      count: o.count ?? (type === 'chrysanthemum' ? 70 : 90),
+      ...(type === 'willow' && !o.color ? { color: 'gold', color2: 'candle' } : {}),
     });
   };
   let i = 0;
   for (let n = f0; n < fEnd - 2 * B.perBar; n++) {
-    const k = (n - f0) / span, down = (n % B.perBar) === 0;
-    if (k < 0.3) { if (n % 2 === 0) shell(n, i++, { radius: (down ? 0.2 : 0.14) + rand(i) * 0.06 }); }
-    else if (k < 0.65) {
+    const k = (n - f0) / span, down = (n % B.perBar) === 0, beat = n % B.perBar;
+    if (k < 0.25) { if (n % 2 === 0) shell(n, i++, { radius: (down ? 0.2 : 0.14) + rand(i) * 0.06, type: ['peony', 'chrysanthemum', 'ring'][i % 3] }); }
+    else if (k < 0.5) {                                                  // pairs
       if (down) { shell(n, i++, { left: true, radius: 0.18 }); shell(n, i++, { left: false, radius: 0.24 }); }
-      else if (n % 2 === 0) shell(n, i++);
-    } else {
+      else if (beat === 2) shell(n, i++);
+    } else if (k < 0.58) {                                               // volleys
+      if (down) [0.62, 0.78, 0.92].forEach((x, j) => shell(n, i++, { x, y: 0.14 + 0.08 * (j % 2), radius: 0.17 }));
+      else shell(n, i++, { radius: 0.15 });
+    } else if (k < 0.68) {                                               // the quiet hang
+      if (down && !FIREWORKS.some((f) => f.type === 'heart')) shell(n, i++, { x: 0.74, y: 0.22, type: 'heart', color: 'rose', color2: 'gold', radius: 0.2, count: 110 });
+      else if (down) shell(n, i++, { type: 'glitter', radius: 0.18 });
+    } else {                                                             // the barrage
       shell(n, i++, { radius: 0.15 + rand(i) * 0.08 });
       if (down) [0.6, 0.75, 0.9].forEach((x, j) => shell(n, i++, { x, y: 0.16 + 0.05 * j, type: 'willow', radius: 0.2, count: 70 }));
     }
@@ -72,10 +82,13 @@ const FIREWORKS = [];
   // The crown: five gold willows across the sky on the last downbeat, hanging as the music turns.
   const crown = fEnd - 2 * B.perBar;
   [0.08, 0.58, 0.7, 0.82, 0.94].forEach((x, j) => shell(crown, i++, { x, y: 0.14 + (j % 2) * 0.06, type: 'willow', radius: 0.26, count: 90, color: 'gold', color2: 'candle' }));
+  FIREWORKS.slice(-5).forEach((f) => { f.crown = true; });
 }
-// PERF.fireworks valve (WP-13a, off by default): every third non-willow shell can be skipped; the willow canopies and
-// the crown stay, so the display still builds.
-FIREWORKS.forEach((f, i) => { f.lite = f.type !== 'willow' && i % 3 === 2; });
+// PERF.fireworks valve (WP-13a, off by default): every third non-willow shell can be skipped; the willow canopies, the
+// heart and the crown stay, so the display still builds.
+FIREWORKS.forEach((f, i) => { f.lite = f.type !== 'willow' && f.type !== 'heart' && i % 3 === 2; });
+/** WP-17b: the shell timetable in scene seconds (launch, burst = launch + rise), for the firework sounds. */
+export const SHELLS = FIREWORKS.map((f) => ({ launch: f.t0, burst: f.t0 + f.rise, type: f.type, size: f.radius, x: f.x, crown: !!f.crown, lite: f.lite }));
 // Gold spark fountains on the floor line (between the tree and the tower, and at the far left) under the volleys.
 const FOUNTAINS = (() => {
   const a = C.at('fireworks'), z = C.at('wave') - 2, k = (q) => B.quantize(a + (z - a) * q);
@@ -119,12 +132,12 @@ const SLEIGH = 's10-santa-sleigh', SWOOP = 's10-santa-swoop', GOODNIGHT = 's10-s
 const SANTA = { [SLEIGH]: [1, [0.08, 0.62]], [SWOOP]: [1 / 0.965, [0.059, 0.678]], [GOODNIGHT]: [1 / 1.084, [0.059, 0.672]] };
 const SLEIGH_H = 0.15;                   // the sleigh loop's frame height, share of the wall height
 const NIGHT_AT = 0.3, NIGHT_LEN = 5.5;   // goodnight pass: s after `title`, s long
-// The pets' wave: each arrives in star dust just before `wave`, waves (staggered 0.3 s, left → right), stays on
+// The pets' wave: each arrives (a night-sky arrival, WP-22) just before `wave`, waves (staggered 0.3 s, left → right), stays on
 // stage while Orion says s10-orion-01 (wave +8, 4.5 s: his arc pays off with the pets there, WP-12 R4 / F1), then
-// rises away in star dust as the family portrait starts forming.
+// leaves (rising star / snow gust) as the family portrait starts forming.
 const PETS_OUT = C.at('wave') + 12.6;
 // WP-14b: a small rabbit in a blue jacket (after Beatrix Potter, 1902; never named on screen) waves with them from
-// the gift tower between the cats, after the pets' staggered waves, then leaves in star dust before his wave clip
+// the gift tower between the cats, after the pets' staggered waves, then leaves before his wave clip
 // would freeze on its last frame.
 const RABBIT = 's10-rabbit-wave', RABBIT_AT = C.at('wave') + 1.2, RABBIT_OUT = RABBIT_AT + 5.4;
 const PETS_GONE = PETS_OUT + 3.5;        // last pet's dissolve + rising sparkles done
@@ -193,9 +206,8 @@ export default {
         snowfall(ctx, w, h, soft, { density: 0.5 * B.steps(local, C.at('wave'), 8), alpha: A });
         if (local > C.at('wave') - 2.5 && local < PETS_GONE) {
           const L = stageLayout(env, w, h);
-          drawPets(ctx, L, WAVES, local, { inAt: C.at('wave') - 2.2, outAt: PETS_OUT });
-          const { x: rx, y: ry } = L.guest;
-          drawGuest(ctx, L, 'rabbit', RABBIT, local, { x: rx, y: ry, flip: true, inAt: C.at('wave') - 2.2, outAt: RABBIT_OUT, at: RABBIT_AT });
+          drawPets(ctx, L, WAVES, local, { inAt: C.at('wave') - 2.2, outAt: PETS_OUT, via: { alaska: ['twinkle', 'rise'] } });   // WP-22
+          drawGuest(ctx, L, 'rabbit', RABBIT, local, { ...L.guest, flip: true, inAt: C.at('wave') - 2.2, outAt: RABBIT_OUT, at: RABBIT_AT });
         }
         // The family portrait: forms out of the swarm, holds still facing the room, flies back for the greeting.
         const famAt = C.at('family-constellation'), pEnd = C.at('title') + PORTRAIT_OUT - famAt;
@@ -249,16 +261,37 @@ export default {
         boxFaces(ctx, w, h, local, { beats: B, shift: f.top ? 0 : B.beatLen / 2, mode: fw > 0.5 ? 'all' : 'cells', face: f.face,
           colors: f.top ? ['plum', 'rose'] : ['cranberry', 'gold'], level: A * (0.4 + 0.4 * fw) * (1 - 0.5 * fam) * (1 - 0.75 * wv), seed: f.top ? 5 : 6 });
         towerGlow(ctx, w, h, t, { face: f.face, top: f.top, level: f.top ? 0.16 : 0.13, alpha: A * wv });
+        // WP-17: the boxes answer the tree: through the fireworks a light sweep runs round the tower on every bar,
+        // half a bar after the tree's tip flares (side → front on the top box, the other way on the bottom one).
+        const fwOn = C.env(local, C.at('fireworks'), C.at('wave') - 2, 0.5, 1.5);
+        if (fwOn > 0) {
+          const age = (B.at(local).barPhase + 0.5) % 1;
+          wrapSweep(ctx, w, h, local, { p: f.top ? -0.3 + age * 2.6 : 2.3 - age * 2.6, face: f.face, color: f.top ? 'rose' : 'gold', alpha: 0.55 * A * fwOn * (1 - wv) });
+        }
+        // WP-20: the cottage opens for the wave: the cats in their windows, the rabbit in the door.
+        cottageFace(ctx, w, h, t, { box: f.box, face: f.face, alpha: A * wv, stage: true });
+        if (wv > 0) {
+          const SL = stagePets(zoneId, ctx, w, h, t, env, WAVES, local, { inAt: C.at('wave') - 2.2, outAt: PETS_OUT, alpha: A * wv });
+          if (SL) drawGuest(ctx, SL, 'rabbit', RABBIT, local, { ...SL.guest, here: zoneId, flip: true, inAt: C.at('wave') - 2.2, outAt: RABBIT_OUT, at: RABBIT_AT });
+          SL?.frames();
+        }
         break;
       }
       case 'tree': {
         // Mega-tree: a warm shockwave rolls down from the lit star on the first two downbeats, then a rainbow helix
         // turns through the fireworks; quiet gold plasma under the family constellation.
         const lt = bt - (t - local), spin = lt * 0.45;
-        megaTree(ctx, w, h, lt, { spin, alpha: A, layers: [
+        // WP-17: a climb into the fireworks, the tip on fire through them (brighter on each bar), a heartbeat under
+        // the family constellation, and a gold wipe as the greeting is spelt.
+        const FW = C.at('fireworks'), TI = C.at('title');
+        megaTree(ctx, w, h, lt, { spin, alpha: A, mask: env?.zone?.mask, gain: 0.35, layers: [
+          { pattern: 'climb', t: local, params: { t0: FW - 4, dur: 4, count: 3, turns: 2.5 }, colors: ['gold', 'snow', 'rose'], alpha: 1 },
+          { pattern: 'tipFire', params: { reach: 0.3 }, colors: ['gold', 'candle'], alpha: C.env(local, FW, C.at('wave') - 2, 0.5, 2) * (0.6 + 0.4 * bar) },
+          { pattern: 'heartbeat', t: local, params: { period: B.beatLen * B.perBar, floor: 0.2 }, colors: ['rose', 'candle'], alpha: 0.35 * fam },
+          { pattern: 'wipe', t: local, params: { t0: TI, dur: 2 }, colors: ['gold'], alpha: 0.55 * (1 - C.prog(local, TI + 4, TI + 9)) },
           ...[0, 1].map((j) => ({ pattern: 'shockwave', t: local, params: { t0: B.time(j * B.perBar), u0: 0, k0: 0, speed: 0.55, width: 0.09, life: 2.6 }, colors: ['candle'] })),
           { pattern: 'helix', params: { count: 4, turns: 2, speed: 0.4, width: 0.15 }, colors: ['gold', 'cranberry', 'pine', 'ice', 'plum', 'rose'], alpha: C.prog(local, 2, 5) * (1 - 0.8 * fam) * (0.85 + 0.15 * pulse) },
-          { pattern: 'twinkle', colors: ['gold', 'snow'], alpha: 0.45 },
+          { pattern: 'twinkle', colors: ['gold', 'snow'], alpha: 0.55 },
           { pattern: 'plasma', colors: ['gold', 'candle', 'gold', 'rose'], alpha: 0.45 * fam * (0.8 + 0.2 * bar) },
         ] });
         break;

@@ -58,7 +58,18 @@ export default {
           layers.push({ pattern: 'shockwave', t: local, params: { t0: B.time(j * B.perBar), u0: 0, k0: 0, speed: 0.75, width: 0.07, life: 2 }, colors: ['gold'], alpha: sec('drop', 'spiral') });
         }
       }
-      megaTree(ctx, w, h, lt, { layers, spin, alpha: A });
+      // WP-17: the arc. Builds climb to the tip (spiral strands, 3.5–4 s, ending on the downbeat), the drop wipes
+      // colour up from the base, the tip catches gold fire on the big moments, and the quiet verse beats like a heart.
+      const D = C.at('drop'), S = C.at('spiral'), G = C.at('star-glow');
+      layers.push(
+        { pattern: 'climb', t: local, params: { t0: D - 4, dur: 4, count: 2, turns: 2.2 }, colors: ['gold', 'snow'], alpha: 1 },
+        { pattern: 'wipe', t: local, params: { t0: D, dur: 1.2 }, colors: ['cranberry'], alpha: 0.8 * (1 - C.prog(local, D + 0.8, D + 3.5)) },
+        { pattern: 'heartbeat', t: local, params: { period: B.beatLen * B.perBar, floor: 0.15 }, colors: ['rose', 'cranberry'], alpha: 0.5 * C.env(local, S - 10, S - 4, 2, 1.5) },
+        { pattern: 'climb', t: local, params: { t0: S - 3.5, dur: 3.5, count: 3, turns: 2.6 }, colors: ['ice', 'snow', 'gold'], alpha: 1 },
+        { pattern: 'climb', t: local, params: { t0: G - 4, dur: 4, count: 4, turns: 3 }, colors: ['gold', 'candle'], alpha: 1 },
+        { pattern: 'tipFire', params: { reach: 0.3 }, colors: ['gold', 'candle'], alpha: Math.max(C.env(local, D, D + 4, 0.3, 2), C.env(local, S, S + 3, 0.3, 2), 0.9 * glow) * (0.85 + 0.15 * bar) },
+      );
+      megaTree(ctx, w, h, lt, { layers, spin, alpha: A, mask: env?.zone?.mask, gain: 0.35 });
       if (local >= C.at('drop')) {
         ornamentPops(ctx, w, h, local, { grid: B, from: C.at('drop'), every: 2, perBeat: 1, alpha: 0.7 * A * drop * (1 - 0.6 * glow) });
       }

@@ -1,11 +1,12 @@
 // s05 · ¿Dónde está la estrella? (1:00). Alaska regroups the team, a soft jingle spooks Connor (he lies flat, paws
-// over his eyes), Gandalf hears Santa's bells, then the old film flickers on and the drone-swarm Mickey (WP-11,
-// fx/mickey-stars.js; no Mickey clip exists) whistles and points up: everyone looks up (TREATMENT §04, SCRIPT §03).
-import { cueSheet, loadFonts, mickeyStars, MICKEY_TIMING } from '../fx/index.js';
-import { skyBase, BOX_ZONES, storyTower, storyAlpha } from './common.js';
+// over his eyes), Gandalf hears Santa's bells, then the old film flickers on and Mickey
+// (fx/mickey-film.js, WP-21: a 1928 cartoon on an old film screen; no Mickey clip exists) whistles and points up:
+// everyone looks up (TREATMENT §04, SCRIPT §03).
+import { cueSheet, loadFonts, mickeyFilm, MICKEY_TIMING } from '../fx/index.js';
+import { skyBase, BOX_ZONES, storyTower, storyTree, storyAlpha } from './common.js';
 import { easeInOutSine, clamp } from '../fx/util.js';
 import { stripStockings, pixelAspect } from '../fx/strip.js';
-import { stageLayout, storyChimney, drawPets, preloadTracks, talk, look, act, chain } from './stage.js';
+import { stageLayout, storyChimney, stagePets, drawPets, preloadTracks, talk, look, act, chain } from './stage.js';
 
 const cues = [{ t: 0, name: 'regroup' }, { t: 15, name: 'jingle' }, { t: 30, name: 'mickey-in' }, { t: 45, name: 'mickey-out' }, { t: 45, name: 'cut' }, { t: 56, name: 'out' }];
 const C = cueSheet(cues);
@@ -43,14 +44,18 @@ export default {
   duration,
   cues,
   story: true,
-  zones: ['backdrop', 'wall', ...BOX_ZONES, 'rightStrip'],
+  zones: ['backdrop', 'wall', ...BOX_ZONES, 'tree', 'rightStrip'],
   enter() { loadFonts(); preloadTracks(tracks); },
   draw(zoneId, ctx, w, h, t, local, env) {
     // WP-13b: the window beside Connor flickers while he hides, then settles as he peeks out.
     const flicker = easeInOutSine(clamp((local - c('jingle') - 2) / 1.5)) * (1 - easeInOutSine(clamp((local - point - 0.6) / 3)));
-    if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration, { flicker })) return;
+    if (storyTree(zoneId, ctx, w, h, t, local, c('out'), duration, env, 0)) return;   // WP-17: the tree breathes
+    if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration, { flicker })) {
+      stagePets(zoneId, ctx, w, h, t, env, tracks, local, { inAt: c('regroup'), outAt: c('out'), alpha: storyAlpha(local, c('out'), duration) })?.frames();
+      return;
+    }
     if (zoneId === 'backdrop') {
-      mickeyStars(ctx, w, h, t, local - c('mickey-in'), { x: 0.26, y: 0.5, size: 0.25 });
+      mickeyFilm(ctx, w, h, t, local - c('mickey-in'), { x: 0.26, y: 0.5, size: 0.21 });
       return;
     }
     if (zoneId === 'rightStrip') {

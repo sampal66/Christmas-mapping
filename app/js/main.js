@@ -7,6 +7,7 @@ import { scenes, holds, preshow, cutTime } from './scenes/index.js';
 import { skyBase, SKY_ZONES } from './scenes/common.js';
 import * as media from './media.js';
 import { clipsFrame } from './fx/clips.js';
+import { aspectOf, setZoneAspect } from './fx/util.js';
 import { IdleMusic } from './idle-music.js';
 import { makeDraggable } from './drag.js';
 import { zoneHelp, stepZones, loadOffsets, saveOffsets, applyOffsets, recordOffset, guidedSteps, drawGuidedZone, drawRecheck, layoutMargins,
@@ -314,6 +315,7 @@ function frame(now) {
     if (z.hidden) continue;
     const { ctx } = views.get(z.id);
     const [w, h] = z.res;
+    setZoneAspect(aspectOf(z, scale, scaleY));      // WP-19: points of light land round on the wall (every draw path)
     // Guided calibration: only the current step's zone, as a high-contrast outline; the quick re-check: markers only.
     if (mode === 'calibrate' && (guided || recheck)) {
       ctx.clearRect(0, 0, w, h);
@@ -389,6 +391,8 @@ function stopShow() {
 
 async function togglePlay() {
   if (syncTest) toggleSync(false);
+  // WP-18: Start show works from any mode (it sits above the mode buttons); calibration/guided give way to the show.
+  if (mode !== 'show') { if (guided || recheck) exitGuided(); setMode('show'); }
   if (clock.playing) { clock.pause(); }
   else {
     if (!started) { timeline.reset(); clock.seek(0); started = true; }
@@ -426,7 +430,8 @@ function toggleSync(on = !syncTest) {
 }
 
 function updateShowUI(st = 0) {
-  $('playBtn').textContent = clock.playing ? '❚❚ Pause' : '▶ Play';
+  $('playBtn').textContent = clock.playing ? '❚❚ Pause' : (started && clock.showTime > 0 ? '▶ Resume show' : '▶ Start show');
+  $('playBtn').classList.toggle('on', clock.playing);
   $('continueBtn').disabled = !holding;
   const cur0 = started ? timeline.sceneAt(st) : null;
   const cut = cutTime(cur0);
@@ -473,6 +478,19 @@ function buildShowPanel() {
 }
 
 $('playBtn').addEventListener('click', togglePlay);
+// WP-18: the panel's folding sections stay as the owner left them (all closed by default), so it fits without scrolling.
+const FOLD_KEY = 'christmas-mapping.ui.v1';
+(() => {
+  let open = {};
+  try { open = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}').open || {}; } catch { /* default: all closed */ }
+  document.querySelectorAll('#panel details.fold').forEach((d) => {
+    d.open = !!open[d.id];
+    d.addEventListener('toggle', () => {
+      open[d.id] = d.open;
+      try { localStorage.setItem(FOLD_KEY, JSON.stringify({ open })); } catch { /* private mode: not kept */ }
+    });
+  });
+})();
 $('restartBtn').addEventListener('click', () => { const wasPlaying = clock.playing; stopShow(); if (wasPlaying) togglePlay(); });
 $('continueBtn').addEventListener('click', continueHold);
 $('cutBtn').addEventListener('click', jumpToCut);
@@ -792,7 +810,7 @@ function startRecheck() {
   setMode('calibrate');
   $('gTitle').textContent = 'Quick re-check';
   $('gCount').textContent = '';
-  $('gTip').textContent = 'Each corner marker should sit on its real corner (wall, sideboard ends, boxes) and the star on the gold topper. If one zone is off on its own, use Guided and redo just that step.';
+  $('gTip').textContent = 'Each corner marker should sit on its real corner (wall, sideboard ends, boxes) and the star on the gold topper (not the dark cut-out star behind it). If one zone is off on its own, use Guided and redo just that step.';
   $('gEdit').hidden = true; $('gChecks').hidden = true; $('gRecheck').hidden = false;
   $('gBack').hidden = true;
   $('gOk').textContent = 'All in place ✓';

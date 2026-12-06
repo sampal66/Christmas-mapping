@@ -3,7 +3,7 @@
 // it escapes (s03), crosses the constellations (s06, see s06-constellations.js), is found in Pooh's honey pot, carried by
 // Connor a few steps toward the tree, and rises from his mouth back to the tree tip, where it turns into the
 // five-point star again (s07).
-import { projectedStar, starHalo, lostStar, starMorph, sparkleBurst, glowSprite, dot, additive, easeInOutSine, clamp, prog } from '../fx/index.js';
+import { projectedStar, starHalo, lostStar, starMorph, sparkleBurst, cometTail, easeInOutSine, clamp, prog } from '../fx/index.js';
 import { skyBase, from } from './common.js';
 
 // Where s06 picks the star up (wall fractions); keep in sync with ENTER in s06-constellations.js.
@@ -79,11 +79,17 @@ export function drawEscape(zoneId, ctx, w, h, t, local, env, C, mid = null) {
   const Bp = [B0[0] * w, B0[1] * h];
   const E = [SKY_SPOT[0] * w, SKY_SPOT[1] * h];
   const k = clamp((local - bat - 0.3) / 2);                 // five-point → night star while it tumbles
-  let pos;
-  if (local < bat + 0.6) pos = [S[0] + Math.sin((local - bat) * 30) * 4, S[1]];          // the knock: a little wobble
-  else if (local < bat + 2.6) pos = bez(S, Bp, 0.05 * h, easeInOutSine((local - bat - 0.6) / 2));   // drops onto the tower
-  else pos = bez(Bp, E, 0.25 * h, easeInOutSine(clamp((local - bat - 2.6) / (C.at('escape') + 4 - bat - 2.6))));  // and away
-  const settled = prog(local, C.at('escape') + 4, C.at('escape') + 7);   // becomes one of the sky's stars
+  const away = C.at('escape') + 4;
+  const at = (l) => {
+    if (l < bat + 0.6) return [S[0] + Math.sin((l - bat) * 30) * 4, S[1]];                        // the knock: a little wobble
+    if (l < bat + 2.6) return bez(S, Bp, 0.05 * h, easeInOutSine((l - bat - 0.6) / 2));            // drops onto the tower
+    return bez(Bp, E, 0.25 * h, easeInOutSine(clamp((l - bat - 2.6) / (away - bat - 2.6))));       // and away
+  };
+  const pos = at(local);
+  const settled = prog(local, away, away + 3);               // becomes one of the sky's stars
+  // WP-22: it leaves as a shooting star: a comet tail along its path, fading as it settles (s07 mirrors it home)
+  const tailA = clamp((local - bat - 2.7) / 0.6) * (1 - settled);
+  if (tailA > 0) cometTail(ctx, Array.from({ length: 16 }, (_, j) => at(Math.max(bat + 2.6, local - j * 0.07))), { width: 0.5 * R, alpha: tailA });
   starMorph(ctx, w, h, t, pos[0], pos[1], k, { size: R * (1 - 0.3 * settled) });
   sparkleBurst(ctx, w, h, local, { t0: bat + 2.6, x: Bp[0] / w, y: Bp[1] / h, count: 22, spread: 0.08, up: 0.6, colors: ['gold', 'snow'], duration: 1.6 });
 }
@@ -118,19 +124,12 @@ export function drawReturn(zoneId, ctx, w, h, t, local, env, C, mid = null, { un
   else if (local < C.at('fly')) {                             // in Connor's mouth, bobbing twice per walk cycle
     const { d, speed, clip } = carryWalk(local, C);
     pos = [PAW[0] - d * unit, PAW[1] - speed * Math.abs(Math.sin(Math.PI * 2 * clip / WALK.cycle)) * 0.008 * h];
-  } else if (local < settle) {                                // rises from his mouth in a sparkle arc to the tree tip
-    const q = easeInOutSine(prog(local, C.at('fly'), settle));
-    pos = bez(END, TIP, 0.18 * h, q);
-    const trail = glowSprite('gold', 0.3);
-    additive(ctx, clamp((local - C.at('fly')) / 0.8) * clamp((settle - local) / 1.2), () => {
-      for (let j = 1; j <= 14; j++) {
-        const qj = easeInOutSine(clamp(prog(local - j * 0.09, C.at('fly'), settle)));
-        if (qj <= 0) break;
-        const [x, y] = bez(END, TIP, 0.18 * h, qj);
-        ctx.globalAlpha = 0.7 * (1 - j / 15);
-        dot(ctx, trail, x + Math.sin(j * 2.3 + t * 2) * 0.004 * w, y + Math.cos(j * 1.7 + t * 2) * 0.004 * w, 0.009 * w * (1 - j / 20));
-      }
-    });
+  } else if (local < settle) {                                // rises from his mouth as a comet to the tree tip
+    const arc = (l) => bez(END, TIP, 0.18 * h, easeInOutSine(prog(l, C.at('fly'), settle)));
+    pos = arc(local);
+    // WP-22: the same comet tail it left with in s03, so the two read as one star leaving and coming home
+    cometTail(ctx, Array.from({ length: 16 }, (_, j) => arc(Math.max(C.at('fly'), local - j * 0.07))),
+      { width: 0.012 * Math.min(w, h) * 3, alpha: clamp((local - C.at('fly')) / 0.8) * clamp((settle - local) / 1.2) });
   } else { pos = TIP; k = 1 - clamp((local - settle) / 2.2); }
   // the lift-off from his mouth: a small, soft puff of sparkles
   sparkleBurst(ctx, w, h, local, { t0: C.at('fly'), x: END[0] / w, y: END[1] / h, count: 14, spread: 0.04, up: 0.8, colors: ['gold', 'snow'], duration: 1.4 });

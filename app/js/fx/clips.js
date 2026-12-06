@@ -115,6 +115,13 @@ function keyed(c, fade = 0) {
       const k = ((y + 0.5) / rows) ** 1.5;
       for (let i = y * w * 4 + 3, e = i + w * 4; i < e; i += 4) d[i] *= k;
     }
+    // WP-19: the same soft ramp on the left and right edges (a paw or tail cut by the video's side read as a hard
+    // vertical line on the wall, e.g. Gandalf's pop in s04).
+    const cols = Math.min(w >> 1, Math.round(fade * w));
+    for (let x = 0; x < cols; x++) {
+      const k = ((x + 0.5) / cols) ** 1.5;
+      for (let i = x * 4 + 3, j = (w - 1 - x) * 4 + 3; i < n; i += w * 4, j += w * 4) { d[i] *= k; d[j] *= k; }
+    }
     c.out.getContext('2d').putImageData(new ImageData(d.subarray(0, n), w, h), 0, 0);
     c.keyedAt = v.currentTime;
   } catch { return c.keyedAt >= 0 ? c.out : null; }

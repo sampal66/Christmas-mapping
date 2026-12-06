@@ -1,5 +1,5 @@
 // Shared scene helpers.
-import { duskBase, snowfall, towerGlow, cottageFace, clamp, easeInOutSine } from '../fx/index.js';
+import { duskBase, snowfall, towerGlow, cottageFace, megaTree, clamp, easeInOutSine } from '../fx/index.js';
 
 /** Zones that are sky (they show the dusk starfield whenever no scene draws them, never black). */
 export const SKY_ZONES = ['wall', 'rightStrip'];
@@ -34,6 +34,22 @@ export function boxFace(zoneId) {
 }
 export const BOX_ZONES = ['box1', 'box1Side', 'box2', 'box2Side'];
 
+/**
+ * WP-17: the tree in the story scenes stays softly alive: a warm, slow twinkle (≈ 15–25 % brightness) that breathes
+ * once every 5 s, a little brighter when the star is near (near 0..1). Fades with storyAlpha. Returns false for
+ * other zones. One line per story scene: `if (storyTree(zoneId, ctx, w, h, t, local, outAt, end, env, near)) return;`
+ */
+export function storyTree(zoneId, ctx, w, h, t, local, outAt, end, env, near = 0) {
+  if (zoneId !== 'tree') return false;
+  const breath = 0.85 + 0.15 * Math.sin((t / 5) * Math.PI * 2);
+  // fewer, larger lights than the light-show tree (16 rings ≈ 40 % of the points): calm, and cheap on the iPad
+  megaTree(ctx, w, h, t, { spin: t * 0.05, alpha: storyAlpha(local, outAt, end), size: 0.95, rings: 16, mask: env?.zone?.mask, gain: 0.2, layers: [
+    { pattern: 'twinkle', colors: ['candle', 'gold', 'snow'], alpha: (0.5 + 0.2 * near) * breath },
+    { pattern: 'tipFire', params: { reach: 0.22 }, colors: ['gold', 'candle'], alpha: 0.35 * near },
+  ] });
+  return true;
+}
+
 /** The story-scene tower's fade: in over the first 3 s, out from `outAt` to `end`. */
 export function storyAlpha(local, outAt, end) {
   return easeInOutSine(clamp(local / 3)) * (1 - easeInOutSine(clamp((local - outAt) / Math.max(0.1, end - outAt))));
@@ -50,7 +66,7 @@ export function storyTower(zoneId, ctx, w, h, t, local, outAt, end, opts = {}) {
   if (!f) return false;
   const alpha = storyAlpha(local, outAt, end);
   towerGlow(ctx, w, h, t, { face: f.face, top: f.top, level: f.top ? 0.16 : 0.13, alpha, ribbon: false });
-  cottageFace(ctx, w, h, t, { box: f.box, face: f.face, alpha, flicker: opts.flicker || 0 });
+  cottageFace(ctx, w, h, t, { box: f.box, face: f.face, alpha, flicker: opts.flicker || 0, stage: true });   // WP-20: openings are stages
   return true;
 }
 

@@ -67,16 +67,27 @@ const secs = (label) => { const [m, ss] = label.split(' ')[0].split(':').map(Num
       if (shots) await page.screenshot({ path: path.join(shots, `${m}.png`) });
     }
 
+    const openFold = (id) => page.evaluate((i) => { document.getElementById(i).open = true; }, id);   // folds remember their state
+    // WP-18: everything folded, Start show is at the top of the panel and the panel needs no scrolling.
+    const fit = await page.evaluate(() => { const p = document.getElementById('panel'), b = document.getElementById('playBtn').getBoundingClientRect();
+      return { top: b.top - p.getBoundingClientRect().top, folded: [...p.querySelectorAll('details.fold')].every((d) => !d.open), scroll: p.scrollHeight - p.clientHeight }; });
+    check(fit.top < 80 && fit.folded, `Start show at the top, sections folded (top ${Math.round(fit.top)} px)`);
     // Show mode: play advances time; hold point loops until Continue.
     await page.click('[data-mode=show]');
+    const fitShow = await page.evaluate(() => { const p = document.getElementById('panel'); return p.scrollHeight - p.clientHeight; });
+    check(fitShow <= 0, `show panel fits without scrolling (overflow ${fitShow} px)`);
     const label = () => page.locator('#timeLabel').textContent();
     check((await label()).startsWith('pre-show'), 'pre-show shown before play');
+    await page.evaluate(() => { window.__fs = 0; document.documentElement.requestFullscreen = () => { window.__fs++; return Promise.resolve(); }; });
     await page.click('#playBtn');
     await page.waitForTimeout(1600);
+    check(await page.evaluate(() => window.__fs) === 1, 'Start show requests fullscreen in the same tap');
     check(/^0:0[1-9]/.test(await label()), `show time advances (got "${await label()}")`);
     // WP-09b: Play hides the panel (the iPad mirrors to the wall); the top-left hot corner brings it back.
     check(await page.evaluate(() => document.getElementById('panel').hidden), 'controls hidden when the show plays');
+    check((await page.locator('#playBtn').textContent()).includes('Pause'), 'Start show turns into Pause while playing');
     await page.click('#hotCorner');
+    await openFold('showMore');      // WP-18: the rest of the show controls are folded away
     await page.uncheck('#autoHide');                    // the rest of the test drives the panel during playback
     check(await page.evaluate(() => JSON.parse(localStorage.getItem('christmas-mapping.show.v1')).autoHide === false), 'auto-hide option saved');
     if (shots) await page.screenshot({ path: path.join(shots, 'show.png') });
@@ -134,13 +145,13 @@ const secs = (label) => { const [m, ss] = label.split(' ')[0].split(':').map(Num
     const missing = missingFromShell();
     check(!missing.length, `sw.js SHELL is missing: ${missing.join(', ')}`);
     page.on('dialog', (d) => d.accept());
-    await page.locator('#mediaPack summary').click();
+    await openFold('mediaPack');
     await page.setInputFiles('#mediaFiles', { name: 'photo-1.png', mimeType: 'image/png', buffer: TINY_PNG });
     await page.locator('#mediaList li[data-name="photo-1"]').waitFor({ timeout: 3000 });
     check(/storage used/i.test(await page.locator('#mediaStatus').textContent()), 'storage readout shown');
     if (shots) await page.screenshot({ path: path.join(shots, 'media.png') });
     await page.reload();
-    await page.locator('#mediaPack summary').click();
+    await openFold('mediaPack');
     await page.locator('#mediaList li[data-name="photo-1"]').waitFor({ timeout: 3000 })
       .catch(() => errors.push('assert: photo-1 still listed after reload'));
     const size = await page.evaluate(async () => (await (await import('./js/media.js')).get('photo-1'))?.size);
@@ -156,7 +167,7 @@ const secs = (label) => { const [m, ss] = label.split(' ')[0].split(':').map(Num
     check(await page.locator('canvas.zone').count() >= 8, 'app opens offline');
     await page.context().setOffline(false);
 
-    await page.locator('#mediaPack summary').click();
+    await openFold('mediaPack');
     await page.locator('#mediaList li[data-name="photo-1"] button').click();
     await page.waitForTimeout(300);
     check(await page.locator('#mediaList li[data-name="photo-1"]').count() === 0, 'delete removes the file');

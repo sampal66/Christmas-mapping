@@ -1,5 +1,5 @@
 // Box faces and footlights.
-import { rgb, rgba } from '../palette.js';
+import { rgb, rgba, mix } from '../palette.js';
 import { rand, clamp, glowSprite, dot, additive, glowStroke, easeOutBack } from './util.js';
 
 /**
@@ -140,11 +140,22 @@ export function towerGlow(ctx, w, h, t, opts = {}) {
 // The cottage (WP-13b, P3): what each box face carries, in the face's own 0..1 coordinates (every face is a physical
 // square, so u and v are true proportions once calibrated). The door faces the audience on the big box; the window
 // on the big box's side is the one beside Connor (it flickers when he hides in s05).
-const COTTAGE = {
-  box1: { front: [{ win: [0.3, 0.28, 0.7, 0.66] }], side: [{ win: [0.33, 0.32, 0.67, 0.64] }] },
-  box2: { front: [{ door: [0.37, 0.4, 0.63, 1] }, { win: [0.74, 0.42, 0.92, 0.64] }, { win: [0.08, 0.42, 0.26, 0.64] }],
+// WP-20 (owner: the cats on the tower top can't be seen from the floor): the boxes are live stages. Items marked
+// `stage` are cut out of the box face (transparent) in the story scenes, so the pet drawn behind them on the wall
+// (scenes/stage.js) shows through: Orion in the top box's window, Gandalf in the big box's right window, the guests
+// (and Alaska in s07) in the open front door. The big box's windows are a little larger than before to fit a cat.
+export const COTTAGE = {
+  box1: { front: [{ win: [0.27, 0.26, 0.73, 0.68], stage: 'orion' }], side: [{ win: [0.33, 0.32, 0.67, 0.64] }] },
+  box2: { front: [{ door: [0.37, 0.36, 0.63, 1], stage: 'door' }, { win: [0.68, 0.36, 0.95, 0.68], stage: 'gandalf' }, { win: [0.05, 0.4, 0.27, 0.66] }],
     side: [{ win: [0.3, 0.34, 0.7, 0.68], flick: true }] },
 };
+/** [box, face, rect, kind] of a stage spot ('orion', 'gandalf', 'door'), rect in the face's 0..1 coordinates. */
+export function stageSpot(name) {
+  for (const box of Object.keys(COTTAGE)) for (const face of ['front', 'side']) {
+    for (const it of COTTAGE[box][face]) if (it.stage === name) return { box, face, rect: it.win || it.door, kind: it.door ? 'door' : 'win' };
+  }
+  return null;
+}
 
 /** Candle-like flicker 0..1: smooth (≤ 2 Hz), so it never reads as a flash (DESIGN_SYSTEM §06). */
 const flickerAt = (t) => 0.5 + 0.22 * Math.sin(t * 7.1) + 0.17 * Math.sin(t * 11.3 + 1.7) + 0.11 * Math.sin(t * 4.3 + 0.4);
@@ -156,12 +167,13 @@ const flickerAt = (t) => 0.5 + 0.22 * Math.sin(t * 7.1) + 0.17 * Math.sin(t * 11
  * face ('front' | 'side'), alpha, flicker.
  */
 export function cottageFace(ctx, w, h, t, opts = {}) {
-  const { box = 'box1', face = 'front', alpha = 1, flicker = 0 } = opts;
+  const { box = 'box1', face = 'front', alpha = 1, flicker = 0, stage = false } = opts;
   const a = alpha * (face === 'side' ? 0.75 : 1);
   if (a <= 0.002) return;
   const m = Math.min(w, h);
   additive(ctx, 1, () => {
     for (const it of COTTAGE[box][face]) {
+      if (stage && it.stage) continue;                 // drawn below as an open stage
       if (it.win) {
         const [u0, v0, u1, v1] = it.win, x = u0 * w, y = v0 * h, ww = (u1 - u0) * w, hh = (v1 - v0) * h;
         const f = it.flick && flicker > 0 ? 1 - flicker * 0.55 * (1 - flickerAt(t)) : 1;
@@ -222,6 +234,69 @@ export function cottageFace(ctx, w, h, t, opts = {}) {
       ctx.beginPath(); ctx.moveTo(x - m * 0.012, sh * 0.8); ctx.lineTo(x + m * 0.012, sh * 0.8); ctx.lineTo(x, sh * 0.8 + len); ctx.closePath(); ctx.fill();
     }
   });
+}
+
+/** WP-20: the frames, sills and the open door leaf of a face's stage openings, drawn over the rooms and pets
+ *  (scenes/stage.js stagePets). */
+export function stageFrames(ctx, w, h, { box = 'box1', face = 'front', alpha = 1 } = {}) {
+  if (alpha <= 0.002) return;
+  const m = Math.min(w, h);
+  for (const it of COTTAGE[box]?.[face] || []) if (it.stage) stageOpening(ctx, w, h, it, alpha, m);
+}
+
+/**
+ * WP-20: a window or door of the cottage opened up as a stage: its frame, sill and snow over the edge of the room
+ * (drawn under it by stagePets), and the door's leaf standing open against the left jamb. `alpha` fades it with the
+ * scene.
+ */
+function stageOpening(ctx, w, h, it, alpha, m) {
+  const [u0, v0, u1, v1] = it.win || it.door, x = u0 * w, y = v0 * h, ww = (u1 - u0) * w, hh = (v1 - v0) * h;
+  const path = new Path2D();
+  if (it.door) { const r = ww / 2; path.moveTo(x, y + hh); path.lineTo(x, y + r); path.arc(x + r, y + r, r, Math.PI, 0); path.lineTo(x + ww, y + hh); path.closePath(); }
+  else path.rect(x, y, ww, hh);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.lineJoin = 'round';
+  if (it.door) {
+    // the open leaf: a narrow dark-green panel hinged on the left, with a small wreath
+    const lw = ww * 0.24;
+    ctx.fillStyle = mix('pine', '#0d1410', 0.7); ctx.strokeStyle = rgba('sepia', 0.6); ctx.lineWidth = Math.max(2, m * 0.012);
+    ctx.beginPath(); ctx.moveTo(x - lw * 0.55, y + hh); ctx.lineTo(x - lw * 0.55, y + ww * 0.42); ctx.lineTo(x + lw * 0.25, y + ww * 0.55); ctx.lineTo(x + lw * 0.25, y + hh); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = rgba('pine', 0.8); ctx.lineWidth = Math.max(2, ww * 0.06);
+    ctx.beginPath(); ctx.ellipse(x - lw * 0.15, y + hh * 0.45, lw * 0.28, lw * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = rgba('sepia', 0.65); ctx.lineWidth = Math.max(2, m * 0.014);
+    ctx.stroke(path);
+  } else {
+    ctx.strokeStyle = rgba('sepia', 0.65); ctx.lineWidth = Math.max(3, m * 0.016);
+    ctx.strokeRect(x, y, ww, hh);
+    // a short valance at the top (curtains tied back), so it still reads as a window
+    ctx.fillStyle = rgba('cranberry', 0.55);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ww, y); ctx.lineTo(x + ww, y + hh * 0.12);
+    for (let i = 4; i >= 0; i--) ctx.quadraticCurveTo(x + (i + 0.5) * ww / 5, y + hh * 0.2, x + i * ww / 5, y + hh * 0.12);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = rgba('snow', 0.55);
+    ctx.fillRect(x - ww * 0.06, y + hh, ww * 1.12, Math.max(3, hh * 0.07));
+  }
+  ctx.restore();
+}
+
+/**
+  * The warm room in a stage opening, drawn on the box face under the pet (pane: its outline in wall px, any number of points).
+ * A candle-lit gradient, brighter low down, plus `glow` (0..1) when someone arrives.
+ */
+export function stageRoom(ctx, pane, t, { alpha = 1, glow = 0, seed = 0 } = {}) {
+  if (alpha <= 0.002) return;
+  const ys = pane.map((p) => p[1]), top = Math.min(...ys), bot = Math.max(...ys);
+  ctx.save();
+  ctx.beginPath(); pane.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
+  const lit = alpha * (0.5 + 0.04 * Math.sin(t * 0.9 + seed) + 0.35 * glow);
+  const g = ctx.createLinearGradient(0, top, 0, bot);
+  g.addColorStop(0, mix('night', 'candle', 0.35 * lit)); g.addColorStop(1, mix('night', 'gold', 0.6 * lit));
+  ctx.fillStyle = g;
+  const xs = pane.map((p) => p[0]);
+  ctx.fillRect(Math.min(...xs) - 2, top - 2, Math.max(...xs) - Math.min(...xs) + 4, bot - top + 4);
+  ctx.restore();
 }
 
 /**

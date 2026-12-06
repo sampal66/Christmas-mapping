@@ -4,7 +4,7 @@
 // pop, ears and tails flick out (placeholders shaped for WP-04's "pets rummaging" clips); the faces still light to
 // the music, box 2 releases a jack-in-the-box spring of light; footlights chase (TREATMENT §04). The objects fly on
 // the wall zone (it spans the whole stage), so they can arc over the tree and land anywhere left of the tower.
-import { cueSheet, beatGrid, boxFaces, boxOpen, wrapSweep, footlights, sparkleBurst, twinkleStars, snowfall, glowStroke, additive, clamp, easeInOutSine, easeOutBack, rand,
+import { cueSheet, beatGrid, megaTree, boxFaces, boxOpen, wrapSweep, footlights, sparkleBurst, twinkleStars, snowfall, glowStroke, additive, clamp, easeInOutSine, easeOutBack, rand,
   glowSprite, dot } from '../fx/index.js';
 import { TOYS, TOY_NAMES, drawToy, tossSpec, tossAt, petPeek, boxLid, poof } from '../fx/toys.js';
 import { drawClip, EAR_FADE, preloadClips } from '../fx/clips.js';
@@ -66,6 +66,8 @@ const POPS = { box1: [C.at('box1-open'), C.at('box2-open'), C.at('finale'), B.qu
 // Gandalf's pop clip starts 1.7 s early so his jump peaks on box1-open.
 const CLIP_OF = { catEars: 's04-gandalf-ears', huskyTail: 's04-connor-tail', pomTail: 's04-alaska-tail', tabbyEars: 's04-orion-ears' };
 // Drawn height of each clip as a share of the wall height (the clips are cropped to the character).
+// frame width ÷ height of each peek clip (stacked alpha: video height / 2), to keep the whole frame on the wall
+const CLIP_AR = { 's04-gandalf-ears': 1.4, 's04-gandalf-pop': 1.63, 's04-connor-tail': 1.1, 's04-alaska-tail': 0.94, 's04-orion-ears': 1.55 };
 const CLIP_H = { 's04-gandalf-ears': 0.15, 's04-gandalf-pop': 0.159, 's04-connor-tail': 0.2, 's04-alaska-tail': 0.16, 's04-orion-ears': 0.14 };
 const PEEKS = [
   ['catEars', 'box1', 0.6, 5, 7.8], ['huskyTail', 'box2Side', 0.2, 9.2, 11.3], ['catEars', 'box1', 0.55, C.at('box1-open') - 1.7, C.at('box1-open') + 2.6, 's04-gandalf-pop'],
@@ -165,23 +167,53 @@ function drawToys(ctx, w, h, local, env, pulse, alpha) {
   });
 }
 
+/**
+ * The lid's three top corners in wall px: [far end of the side's top edge, shared front edge, far end of the front].
+ * WP-19 (owner photo: a stray purple/blue rectangle above the top box, clipped): the lid used to take the side face's
+ * corner 0 and fixed fallbacks, so on a hand-calibrated tower (side on the other side, a hidden or missing zone) it
+ * could land as a loose quad above the box. Now it is built only from the real top edges, with the side matched to
+ * whichever end of the front it shares, and skipped when a zone is missing.
+ */
+function lidCorners(env, box, w, h) {
+  const px = (zone, u, v) => { const p = env?.from?.(zone, u, v); return p && [p[0] * w, p[1] * h]; };
+  const fl = px(box, 0, 0), fr = px(box, 1, 0);
+  if (!fl || !fr) return null;
+  const sl = px(`${box}Side`, 0, 0), sr = px(`${box}Side`, 1, 0);
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const width = d(fl, fr), near = width * 0.25;
+  if (sl && sr) {
+    // side on the left: its right top corner meets the front's left; on the right: its left meets the front's right
+    if (d(sr, fl) < near) return [sl, fl, fr];
+    if (d(sl, fr) < near) return [sr, fr, fl];
+  }
+  return [fl, fl, fr];                                    // front only: no side band
+}
+
 /** Lids popping, ears and tails peeking: the pets are inside (wall zone, just above the box tops). */
 function drawPets(ctx, w, h, local, env, t, alpha) {
   const P = (zone, u, v, fb) => { const [x, y] = from(env, zone, u, v, fb); return [x * w, y * h]; };
   for (const box of ['box2', 'box1']) {
-    const A = P(`${box}Side`, 0, 0, box === 'box1' ? [0.78, 0.5] : [0.7, 0.66]);
-    const Bc = P(box, 0, 0, box === 'box1' ? [0.8, 0.52] : [0.74, 0.68]);
-    const Cc = P(box, 1, 0, box === 'box1' ? [0.92, 0.5] : [1, 0.66]);
+    const lid = lidCorners(env, box, w, h);
+    if (!lid) continue;
     const wob = wobbleOf(local, box), pop = lidLift(local, box);
-    const lift = h * (0.16 * pop + 0.012 * Math.abs(wob));
-    boxLid(ctx, A, Bc, Cc, lift, 0.28 * pop * (box === 'box1' ? -1 : 1) + 0.05 * wob, COLORS[box][0], alpha);
+    // WP-19: a smaller, straighter pop that stays on the wall: the old swing (0.16 h up, 0.28 rad) crossed the room
+    // corner beside the tower and was cut there (owner photo: "a purple/blue rectangle above the top box, clipped").
+    const lift = h * (0.09 * pop + 0.012 * Math.abs(wob));
+    const tilt = 0.1 * pop * (box === 'box1' ? -1 : 1) + 0.04 * wob;
+    const span = Math.hypot(lid[2][0] - lid[1][0], lid[2][1] - lid[1][1]);
+    const right = Math.max(lid[0][0], lid[1][0], lid[2][0]) + span * Math.abs(tilt) * 0.6, left = Math.min(lid[0][0], lid[1][0], lid[2][0]) - span * Math.abs(tilt) * 0.6;
+    const dx = right > w * 0.99 ? w * 0.99 - right : left < w * 0.01 ? w * 0.01 - left : 0;
+    const L = lid.map(([x, y]) => [x + dx * pop, y]);
+    boxLid(ctx, L[0], L[1], L[2], lift, tilt, COLORS[box][0], alpha);
   }
   for (const [kind, zone, u, a, b, clipId = CLIP_OF[kind]] of PEEKS) {
     if (local < a - 0.2 || local > b + 0.4) continue;
     const box = zone.slice(0, 4);
     const duck = Math.min(1, Math.abs(wobbleOf(local, box)) * 1.5);       // they duck when the box jolts
     const up = clamp(Math.min((local - a) / 0.35, (b - local) / 0.3)) * (1 - 0.6 * duck);
-    const [x, y] = P(zone, u, 0, [0.85, 0.52]);
+    const [x0, y] = P(zone, u, 0, [0.85, 0.52]);
+    // WP-19: the wall ends at the room corner, which the tower can straddle: keep the peek on the wall side of it
+    const x = Math.min(x0, w * 0.995 - h * CLIP_H[clipId] * (CLIP_AR[clipId] || 1.6) / 2);
     if (peekClip(ctx, clipId, x, y, h * CLIP_H[clipId], up, local - a, alpha)) continue;
     petPeek(ctx, kind, x, y, h * 0.11, up, t + u * 10, alpha);
   }
@@ -244,7 +276,7 @@ export default {
   duration,
   cues,
   beats,
-  zones: ['wall', ...BOX_ZONES, 'backdrop', 'stage', 'rightStrip'],
+  zones: ['wall', ...BOX_ZONES, 'backdrop', 'stage', 'tree', 'rightStrip'],
   enter() { preloadClips([...Object.values(CLIP_OF), 's04-gandalf-pop', ...GUESTS.map((g) => g.id)]); },
   draw(zoneId, ctx, w, h, t, local, env) {
     const A = easeInOutSine(clamp(local / 2)) * (1 - easeInOutSine(C.prog(local, 'out', duration)));
@@ -288,6 +320,23 @@ export default {
         }
         boxOpen(ctx, w, h, bt, { open: (C.env(local, openCue, C.at(openCue) + 8, 0.6, 3) + 0.6 * fin) * (f.face === 'side' ? 0.7 : 1), color: COLORS[f.box][1], alpha: A * build });
         ctx.restore();
+        break;
+      }
+      case 'tree': {
+        // WP-17: the tree joins the boxes' romp (it was dark): a warm twinkle that brightens as the boxes wake, a
+        // shockwave from the tip down the tree as each box bursts open, candy-cane bars in the busy second sequence,
+        // a heartbeat in the quiet restart, and a climb into the finale with the tip on fire and rings on the beat.
+        const lt = bt - (t - local), Fi = C.at('finale'), Cu = C.at('cut');
+        const shock = (cue) => ({ pattern: 'shockwave', t: local, params: { t0: C.at(cue), u0: 0, k0: 0, speed: 0.6, width: 0.09, life: 2.4 }, colors: [cue === 'box1-open' ? 'rose' : 'gold'] });
+        megaTree(ctx, w, h, lt, { spin: lt * (fin > 0 ? 0.5 : 0.25), alpha: A, rings: 21, size: 1.1, mask: env?.zone?.mask, gain: 0.3, layers: [
+          { pattern: 'twinkle', colors: ['gold', 'snow', 'rose'], alpha: 0.3 + 0.25 * clamp(local / C.at('box1-open')) },
+          shock('box1-open'), shock('box2-open'),
+          { pattern: 'bars', params: { count: 6, twist: 0.4, speed: 0.6 }, colors: ['plum', 'snow', 'cranberry', 'snow'], alpha: 0.8 * C.env(local, C.at('box2-open') + 5, Cu, 1.5, 1) * (0.85 + 0.15 * pulse) },
+          { pattern: 'heartbeat', t: local, params: { period: B.beatLen * 2, floor: 0.2 }, colors: ['rose', 'plum'], alpha: 0.45 * C.env(local, Cu, Fi - 4, 1, 1.5) },
+          { pattern: 'climb', t: local, params: { t0: Fi - 4, dur: 4, count: 3, turns: 2.4 }, colors: ['gold', 'rose', 'snow'], alpha: 1 },
+          { pattern: 'rings', params: { count: 3, speed: -0.5, width: 0.2 }, colors: ['gold', 'cranberry', 'plum', 'snow'], alpha: 0.85 * fin * (0.8 + 0.2 * pulse) },
+          { pattern: 'tipFire', params: { reach: 0.3 }, colors: ['gold', 'candle'], alpha: 0.9 * fin },
+        ] });
         break;
       }
       case 'backdrop': {

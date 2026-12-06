@@ -21,7 +21,12 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
     (tripod knocked), shift it all back with the arrows; if one zone is off, redo that step in Guided.
 - **Test**: grid / full white / per-zone colours, for checking coverage and light spill.
 - **Demo**: placeholder effects (snow, stars, tree colour waves, gift boxes, edge chase, star glow) to prove the pipeline.
-- **Show**: Play/Pause, Restart, seek bar, jump to scene, **Continue** (releases a hold point), **Bluetooth audio
+- **Rehearsal / show-night checklist:** [docs/REHEARSAL.md](../docs/REHEARSAL.md) (projector focus on the gold topper, keystone off, iPad, quick re-check, sound level).
+- **Show night (WP-18):** open the app in a **Safari tab** (the home-screen icon can't go fullscreen) and tap the big
+  **▶ Start show** at the top of the panel: one tap plays the show (from any mode) and goes fullscreen. Don't scroll
+  the page: a swipe exits fullscreen. Everything else is folded away (*Show controls*, Media pack, Room photo,
+  Layout file, Screen); the folds remember how you left them.
+- **Show**: Start show/Pause, Continue + Cut (always visible), and under *Show controls*: Restart, seek bar, jump to scene, **Continue** (releases a hold point), **Bluetooth audio
   delay** slider with a **sync test** (beep + flash once a second: move the slider until they match), and
   music from `master-mix` in the media pack (silent clock when it's missing). **Play hides the controls** (the iPad
   mirrors to the projector, so the panel would be on the wall); tap the top-left corner to bring them back, or untick
@@ -48,9 +53,12 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
   `js/palette.js`. Show also has **Cut ⏭** (jump to the current scene's `cut` cue, for the on-the-night cut list), a
   **Finale: projected star** checkbox (live-moment fallback) and an fps/draw-time readout.
 - **Performance valves** (only if the fps readout drops on the wall): open the app once as
-  `index.html?perf=portrait,toys,fireworks` (any of the three, or `all`). The choice is saved on the iPad, so the
+  `index.html?perf=portrait,toys,fireworks,tree` (any of the four, or `all`). The choice is saved on the iPad, so the
   home-screen icon keeps it; `?perf=none` turns them off again. `portrait`: s10 family portrait 4,877 → 3,500 lights;
-  `toys`: a third fewer s04 objects per toss wave; `fireworks`: a third fewer s10 shells (details in `js/perf.js`).
+  `toys`: a third fewer s04 objects per toss wave; `fireworks`: a third fewer s10 shells; `tree`: about half the mega-tree lights in every scene (details in `js/perf.js`).
+- **Sky brightness** (WP-19): the night-sky blue is darker by default so the room and the tree stay dark. To try
+  another level on the wall, open `index.html?sky=night` (darker), `?sky=black` (stars only) or `?sky=dusk` (the old
+  blue); `?sky=dark` is the default. The choice is saved on the iPad.
 - **Gift-box tower:** the small box stands on the big one. Each box has two zones to calibrate, its front and its
   left side (`Gift box 1 · front`, `Gift box 1 · side`, …), so effects wrap round the corner.
 - **Family portrait:** built in. The finale forms a star-swarm portrait of the family from light points in

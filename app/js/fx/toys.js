@@ -391,19 +391,26 @@ export function boxLid(ctx, A, B, C, lift, tilt, color, alpha = 1) {
   ctx.translate(cx, cy - lift); ctx.rotate(tilt); ctx.translate(-cx, -cy);
   const band = (p, q, shade) => {
     ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.lineTo(q[0], q[1] - th); ctx.lineTo(p[0], p[1] - th); ctx.closePath();
+    // WP-19 (owner photo: the flat lavender lid read as a stray rectangle): dark like the box faces, lit by its rim
     const gr = ctx.createLinearGradient(0, p[1] - th, 0, p[1]);
-    gr.addColorStop(0, lighten(color, 0.45 * shade)); gr.addColorStop(1, mix(color, '#3a2a40', 0.25 * (1 - shade)));
+    gr.addColorStop(0, mix(color, '#160f1e', 0.55 - 0.15 * shade)); gr.addColorStop(1, mix(color, '#0c0812', 0.8));
     ctx.fillStyle = gr; ctx.fill();
-    ctx.lineWidth = Math.max(3, th * 0.18); ctx.strokeStyle = RIM; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.lineWidth = Math.max(3, th * 0.16); ctx.strokeStyle = lighten(color, 0.35); ctx.lineJoin = 'round'; ctx.stroke();
   };
   ctx.shadowColor = rgba(color, 0.8); ctx.shadowBlur = th * 1.2;
   band(A, B, 0.6);
   band(B, C, 1);
   ctx.shadowBlur = 0;
-  // the ribbon across the lid front
+  // the ribbon across the lid front and a bow on top, so it reads as a gift lid, not a bar
   const mx = (B[0] + C[0]) / 2, my = (B[1] + C[1]) / 2;
   ctx.fillStyle = rgba('gold', 0.95);
   ctx.fillRect(mx - th * 0.4, my - th, th * 0.8, th);
+  ctx.strokeStyle = rgba('gold', 0.95); ctx.lineWidth = Math.max(3, th * 0.28); ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.ellipse(mx - th * 0.55, my - th * 1.35, th * 0.55, th * 0.32, -0.35, 0, TAU);
+  ctx.moveTo(mx + th * 1.1, my - th * 1.35);
+  ctx.ellipse(mx + th * 0.55, my - th * 1.35, th * 0.55, th * 0.32, 0.35, 0, TAU);
+  ctx.stroke();
   ctx.restore();
 }
 

@@ -55,9 +55,34 @@ export function glowSprite(color, core = 0.18) {
   return s;
 }
 
-/** Draws a glow sprite of radius r centred at x,y. */
+// Per-zone pixel aspect (WP-19, owner: snowflakes and stars looked vertically stretched). A zone canvas is mapped to
+// its calibrated quad, and on the iPad the stage itself fills the screen with a non-uniform scale, so one canvas pixel
+// is usually taller than it is wide on the wall. The renderer sets the zone's aspect before each draw, and the round
+// primitives (glow dots, star sprites) narrow or widen themselves about their own centre so they land round. Shapes
+// and positions are not touched: only each point of light.
+let ZONE_K = 1;
+/** Wall height ÷ width of one canvas pixel of zone z (quad in stage px; sx/sy = stage → screen scale). */
+export function aspectOf(z, sx = 1, sy = 1) {
+  const q = z?.quad, res = z?.res;
+  if (!q || !res) return 1;
+  const ax = Math.hypot(q[1][0] - q[0][0], (q[1][1] - q[0][1]) * sy / sx) / res[0];
+  const ay = Math.hypot((q[3][0] - q[0][0]) * sx / sy, q[3][1] - q[0][1]) / res[1];
+  const k = ax > 0 && ay > 0 ? (ay * sy) / (ax * sx) : 1;
+  return Number.isFinite(k) ? clamp(k, 0.4, 2.5) : 1;
+}
+/** Set by the renderer before each zone draws (1 = square pixels). */
+export function setZoneAspect(k = 1) { ZONE_K = Number.isFinite(k) && k > 0 ? k : 1; }
+export const zoneAspect = () => ZONE_K;
+
+/** Draws a glow sprite of radius r centred at x,y (round on the wall: see setZoneAspect). */
 export function dot(ctx, sprite, x, y, r) {
-  ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
+  const rx = r * ZONE_K;
+  ctx.drawImage(sprite, x - rx, y - r, rx * 2, r * 2);
+}
+/** drawImage of a round sprite of radius r at x,y, corrected like dot(). */
+export function roundSprite(ctx, sprite, x, y, r) {
+  const rx = r * ZONE_K;
+  ctx.drawImage(sprite, x - rx, y - r, rx * 2, r * 2);
 }
 
 /** Runs fn with additive blending and the given alpha, restoring state afterwards. */

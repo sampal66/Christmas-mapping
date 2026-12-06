@@ -49,7 +49,7 @@
 | Token | Hex | Use |
 |---|---|---|
 | `night` | `#000000` | masks, off-wall areas (doorway, ceiling spill) |
-| `dusk` | `#0E1430` | the dim night-sky base for scenes (LCD glow, §02) — value to be checked on the wall in WP-09 |
+| `dusk` | `#0E1430` | the dim night-sky base for scenes (LCD glow, §02). On the wall (owner, 2026-12-06) it lit up the room and the tree: drawn at 45 % by default (`?sky=dark`; `night` 22 %, `black` 0, `dusk` 100 %), stars unchanged |
 | `snow` | `#F4F7FF` | snow, highlights, outlines |
 | `gold` | `#FFC94A` | stars, ribbons, magic, the star |
 | `candle` | `#FFB066` | warm glows, firelight |
@@ -88,7 +88,7 @@ sparkles) are drawn in code, not in the clip.
 | **Alaska** (pomsky) | blonde/cream `#E8C890` fluff, like a giant Pomeranian, brown eyes, curled plume tail | overexcited boss: bouncy, points, gives orders, tail always wagging |
 | **Orion** (tabby cat) | brown tabby stripes, yellow-green eyes `#C8D86A`, lip lifted on one side (missing tooth) | grumpy but lovable: slow blinks, eye-rolls, secretly helps |
 | **Gandalf** (Russian Blue, the youngest) | sleek grey `#8C96A3`, big ears, huge yellow-green eyes | most playful mischief-maker: pounces, bats the star, zoomies |
-| **Mickey (1928)** | *Steamboat Willie* design only: black and white, no gloves, pie-cut eyes | whistles the clue (*Steamboat Bill*, 1910, PD) in s05; appears in a small "old film" frame (static vignette and scratches, **no flicker**) |
+| **Mickey (1928)** | *Steamboat Willie* design only: black and white, no gloves, pie-cut eyes | whistles the clue (*Steamboat Bill*, 1910, PD) in s05; appears in a small "old film" frame (static vignette and scratches, **no flicker**); since WP-21 drawn in code as a 1928 cartoon on that screen (charcoal "black" with a cream rim, warm-grey screen, pose at 12 fps), never as a sheet of stars |
 | **Pooh (Shepard)** | E.H. Shepard book illustration style: no red shirt, pencil-and-wash look | floats up on his balloon (as in the 1926 book) with the star stuck in his honey pot (s07) |
 
 - **Not allowed:** modern Disney Mickey (gloves, colour), Disney's red-shirt Pooh, Paddington, or any other
@@ -106,8 +106,15 @@ sparkles) are drawn in code, not in the clip.
   beat (speed 0.65–1.35×); accents swell in and decay smoothly; draw-ons glide from beat to beat.
 - **Tree:** a turning 3D "mega-tree" of light points running pro light-show patterns (rings, candy-cane bars,
   helix, meteors, shockwaves, galaxy, plasma; reference: xLights / Light-O-Rama mega trees, Twinkly), not flat bands.
-- **Pacing like a rollercoaster (owner, 2026-11-17):** alternate explosive *rides* (warp-speed stars, comets, aurora,
-  galaxies sweeping past) with calm *pauses* that hold on each figure. Rides build for ≈3–4 s, peak, and settle;
+- **The tree is never dark, and every light-show scene has an arc** (owner 2026-12-06, WP-17): patterns are fitted to
+  the calibrated tree mask row by row (tip to the bottom corners, no dead spots). Builds **climb** spiral strands to
+  the tip over 3.5–4 s ending on the downbeat; the big moment **wipes** colour up from the base and the **tip catches
+  gold fire**; tender bars beat like a **heart**; then a breath. s04 has the tree too (shockwaves as the boxes burst,
+  a climb into the finale), and in s10 the gift boxes answer the tree with a light sweep round the tower each bar.
+  Story scenes (s03/s05/s07/s08) keep a warm breathing twinkle (≈ 15–25 %), a little brighter when the star is near
+  (`storyTree`).
+- **Pacing like a rollercoaster (owner, 2026-11-17):** alternate explosive *rides* (the Milky Way drifting past, meteor
+  showers, the aurora; WP-22) with calm *pauses* that hold on each figure. Rides build for ≈3–4 s, peak, and settle;
   intensity always ramps (never jumps), so the flash limits still hold.
 - **Stars look like stars:** sky stars use real spectral colours (blue-white O/B → white A → yellow-white F/G →
   orange K → red-orange M), mostly faint with a few bright ones carrying thin diffraction spikes, and gentle
@@ -125,6 +132,11 @@ sparkles) are drawn in code, not in the clip.
   accents never exceed 2.5 per second at any tempo (the beat grid enforces it).
 - **Easing:** `easeInOutSine` for glows and washes, `easeOutBack` for pops, `linear` only for chases and snow.
 - **Transitions:** iris wipes, page-turns, snow swirls and fades through black. No hard cuts.
+- **Character arrivals and exits are night-sky things, never a spiral or a galaxy** (owner 2026-12-06, WP-22;
+  `fx/sky-arrivals.js`): a shooting star landing (Alaska), a snow gust (Connor), sky stars twinkling together, a small
+  constellation drawing itself (s08), a star rising away. Each pet keeps its own, so two arriving together never look
+  alike; window/door pets come and go with the room light (WP-20). The lost star leaves (s03) and comes home (s07)
+  with the same comet tail. s06 rides fly through the Milky Way, a meteor shower and the aurora.
 - **Intensity:** the audience is adult, so bold colour changes, big washes and firework blooms are fine, as long as
   they stay inside the limits below.
 - **Safety limits (non-negotiable):**
@@ -143,7 +155,7 @@ sparkles) are drawn in code, not in the clip.
 | `wall` | big canvas | snow, sky, edge traces, fireworks |
 | `backdrop` | scenery behind the stage; the characters' set | night sky, title cards, photo frames; pets walk on a ground line just above the (black, non-reflecting) sideboard top |
 | `stage` | thin strip at the sideboard top (the front is out of the beam) | footlights only |
-| `box1`, `box1Side`, `box2`, `box2Side` | gift-box tower (small box stacked on the big one); front and left side of each are mapped | faces light up, ribbons and light sweeps wrap round the corner, boxes "open", characters peek out |
+| `box1`, `box1Side`, `box2`, `box2Side` | gift-box tower (small box stacked on the big one); front and left side of each are mapped | faces light up, ribbons and light sweeps wrap round the corner, boxes "open"; in the story scenes the tower is a snowy cottage and its front faces are **stages** (WP-20): the cats stand in the lit windows (Orion top box, Gandalf bottom box right), guests and s07 Alaska in the open door, drawn on the box face itself |
 | `tree` | the star of the light show | colour waves, sparkles, spirals, ornament pops |
 | `star` | tree top | glow, the star's arrival, the finale spotlight |
 | `rightStrip` | ambience | snow spill, glow continuation |
@@ -184,8 +196,16 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - System font, 15 px. Touch targets ≥ 40 px; calibration handles 56 px.
 - Each zone has an ID colour (see `app/js/layout.js`), used for its calibration grid and handles.
 - The UI must be hideable (Hide ✕, top-left corner to restore), because whatever is on screen is projected.
+- **Show night (WP-18):** one big **Start show** button (≥ 64 px) first in the panel: plays + fullscreen in one tap. Everything else is in folding sections (closed by default) so the panel never needs a scroll, which would exit fullscreen on the iPad.
 
 ## Changelog
+- **2026-12-06** — §08: 8 soft, distant firework sounds for the s10 finale, placed per shell, on their own bus and kept under the music every bar (`master-mix.js` check) (WP-17b).
+- **2026-12-06** — §06: the tree never goes dark; mask-fitted mega-tree, build/peak/breath moves, s04 tree, story-scene breathing tree (WP-17).
+- **2026-12-06** — §06: night-sky arrivals/exits, comet-tail lost star, Milky Way rides; no spirals or galaxies (WP-22).
+- **2026-12-06** — §07: the gift boxes are live stages: pets in the cottage windows and door (WP-20).
+- **2026-12-06** — §03: darker sky by default (`?sky=`), owner wall test (WP-19); points of light are drawn round on every zone.
+- **2026-12-06** — §05: s05 Mickey is a 1928 cartoon drawn in code on the old-film screen, not a star swarm (owner; WP-21).
+- **2026-12-06** — §10: Start show button + folded panel (WP-18).
 - **2026-12-06** — §06/§08: real, balanced firework sounds allowed in the s10 finale only (owner decision); flash limit unchanged.
 - **2026-11-18** — WP-08b: §09 media-pack audio files (`master-mix`, `music-box-loop`).
 - **2026-11-18** — §09: clips are stacked alpha (owner: no black boxes).

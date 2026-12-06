@@ -1,6 +1,6 @@
 // Sky effects: the dusk starfield base, twinkling stars, layered snow and slow shooting stars.
 import { rgba, mix } from '../palette.js';
-import { TAU, rand, clamp, glowSprite, dot, additive, loopWave, easeInOutSine } from './util.js';
+import { TAU, rand, clamp, glowSprite, dot, additive, loopWave, easeInOutSine, roundSprite, zoneAspect } from './util.js';
 import { starSprite, randomClass } from './stars.js';
 
 const scaleOf = (w, h) => Math.max(0.5, Math.min(w, h) / 1080 + 0.35);
@@ -32,7 +32,7 @@ export function twinkleStars(ctx, w, h, t, opts = {}) {
         const bright = m > 0.55;
         const r = (bright ? 10 + 30 * (m - 0.55) / 0.45 : 2.5 + 9 * m) * s;
         ctx.globalAlpha = alpha * (0.55 + 0.45 * tw) * (0.4 + 0.6 * m);
-        ctx.drawImage(starSprite(randomClass(k + 0.13), bright), x - r, y - r, r * 2, r * 2);
+        roundSprite(ctx, starSprite(randomClass(k + 0.13), bright), x, y, r);
         continue;
       }
       // Gentle twinkle (never below ~45%): stars shimmer, they don't blink.
@@ -43,12 +43,28 @@ export function twinkleStars(ctx, w, h, t, opts = {}) {
   });
 }
 
+// Sky brightness (WP-19, owner 2026-12-06: the dusk-blue sky lit up the room and the tree; try darker for contrast).
+// Only the blue fill changes: the stars keep their brightness. Pick on the wall without editing code:
+//   index.html?sky=dark   (default)   ?sky=night   ?sky=black   ?sky=dusk (the old, brighter blue)
+// A ?sky=… URL is also saved on this device (localStorage 'xmas.sky'), like ?perf=.
+export const SKY_LEVELS = { dusk: 1, dark: 0.45, night: 0.22, black: 0 };
+export const SKY = { name: 'dark', fill: SKY_LEVELS.dark };
+(() => {
+  let q = null;
+  try { q = new URLSearchParams(globalThis.location?.search || '').get('sky'); } catch { /* not in a page */ }
+  try {
+    if (q && q in SKY_LEVELS) globalThis.localStorage?.setItem('xmas.sky', q);
+    else q = globalThis.localStorage?.getItem('xmas.sky') || null;
+  } catch { /* storage blocked: the URL still works for this visit */ }
+  if (q && q in SKY_LEVELS) { SKY.name = q; SKY.fill = SKY_LEVELS[q]; }
+})();
+
 /** The dusk base every scene sits on and fades to (DESIGN_SYSTEM §02: never fade to black). */
 export function duskBase(ctx, w, h, t, opts = {}) {
   const { level = 1, stars = 1, period = 0, seed = 7 } = opts;
   const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, mix('night', 'dusk', 0.75 * level));
-  g.addColorStop(1, mix('night', 'dusk', level));
+  g.addColorStop(0, mix('night', 'dusk', 0.75 * level * SKY.fill));
+  g.addColorStop(1, mix('night', 'dusk', level * SKY.fill));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
   if (stars > 0) twinkleStars(ctx, w, h, t, { seed, density: 0.55 * stars, alpha: 0.75 * level, period });

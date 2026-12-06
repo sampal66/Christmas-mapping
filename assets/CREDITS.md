@@ -25,6 +25,13 @@ this show, owned by the account holder under the ElevenLabs plan terms. No third
 | `app/assets/clips/pet-*-lookloop.mp4`, `s03-gandalf-ready`, `s05-connor-peek`, `s05-orion-yawn`, `s07-pooh-hold`, `s07-pooh-wave`, `s10-santa-goodnight`, `s10-santa-swoop` | start frame → kling-2.5-turbo image-to-video, 5 s (2,121 credits each); `s10-santa-swoop` 10 s (4,242) | WP-14a story clips round 2 (25,452 credits) | prepped with `tools/clip-prep.sh`; `s03-gandalf-ready` had its top 116 px cut before prep to drop a glint Kling drew |
 | `app/assets/clips/s07-pooh-float.mp4` | same chain; start frame (Pooh take 2) prompted as a generic 1920s storybook teddy bear (pencil and watercolour, no clothes) | Pooh cameo, after E.H. Shepard's public-domain 1926 book style (allowed cameo, AGENTS §06) | the provider blocked prompts that named the artist or the 1928 mouse film: no Mickey clip exists |
 
+## Mickey (WP-21) — drawn in code
+
+`app/js/fx/mickey-film.js`: an original drawing in code after the **1928 *Steamboat Willie* design** (public domain in
+the US since 2024): round ears, pie-cut eyes, long snout, bare hands (no gloves), shorts with two buttons, rubber-hose
+limbs, thin tail, black and white. No later studio design, no colour model, no name on screen. Replaces the WP-11
+star-swarm figure (`mickey-stars.js`, removed).
+
 ## Public-domain characters (WP-14b) — generated for this show in the original book look
 
 Allowed cameos (AGENTS §06, owner 2026-11-19). Each is a fresh generated drawing (ElevenLabs flow `63DYIGTm4n0F8ectFnlO`,
@@ -74,6 +81,7 @@ Generated 2026-11-17 for this show; original recordings, owned by the account ho
 | `s04-sfx-rummage` (12 s loop), `s04-sfx-tumble`, `s04-sfx-wobble`, `s04-sfx-flurry` | ElevenLabs Sound Effects v2, same flow, 1 take each | original | soft box-search layers for s04 (SCRIPT §06) |
 | `s09-twinkle.mp3`: celesta / music-box *Twinkle, Twinkle, Little Star* (trad. melody, PD composition), 24 s, 120 bpm 4/4 (WP-15; replaces `s09-hold-bells` in s09) | ElevenLabs Music v2.5, flow "CMS WP-06 sound effects", node "s09 Twinkle (WP-15)", 1 take, 360 credits | original arrangement | the mix splices it (`tools/master-mix.js` MUSIC): the hold loops one 6-bar melody pass, original file 4.97–16.97 s (seam spectral match 0.92, 0.3 dB) |
 | `s04-sfx-march` (2.5 s, wooden toy-soldier "tock" steps), `s04-sfx-hop` (3 s, one soft cookie hop) (WP-15) | ElevenLabs Sound Effects v2, same flow, 1 take each (8 + 17 credits) | original | the Nutcracker's march (box2-open +0.4) and the Gingerbread Man's hop (finale +0.4) |
+| 8 firework sounds, `s10-fw-<name>.mp3` (launch-a/b, burst-s/m/l, crackle, willow, crown; SCRIPT §06) (WP-17b) | ElevenLabs Sound Effects v3, flow "CMS WP-17b firework sfx" (`PsrFTxak7jIA2rQ6xpCP`), generated 2026-12-06, 1 take each (≈ 69 credits) | original | soft, distant, rounded attacks; placed per shell by `tools/master-mix.js` under the music |
 
 ## Star-swarm portraits (2026-11-18)
 
@@ -84,6 +92,7 @@ Generated 2026-11-17 for this show; original recordings, owned by the account ho
 | `app/js/fx/cow-portrait.js` | derived from `assets/characters/cow/cow-moon.svg`, an original drawing made in code for this project (WP-13b) of *Hey Diddle Diddle* (public-domain nursery rhyme) | our own work | light points only; no copied art |
 
 ## Changelog
+- **2026-12-06** — WP-21: s05 Mickey drawn in code after the 1928 design (star swarm removed).
 - **2026-11-20** — WP-15: Twinkle (s09), the Nutcracker march and Gingerbread hop sound effects.
 - **2026-11-19** — WP-13b: the cow over the moon (original SVG → star swarm).
 - **2026-11-19** — WP-14b: four public-domain characters (start frames + clips) with their sources.
