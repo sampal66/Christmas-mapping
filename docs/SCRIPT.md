@@ -217,7 +217,21 @@ specific extras only if something sounds off or is missing). Flow "CMS WP-06 sou
 | s07-sfx-settle | s07 · settle | soft glowing chime as the star settles | 2 |
 | s10-sfx-sleigh | s10 · sleigh | sleigh bells crossing left → right under the music | 6 |
 
-Fireworks (s10) stay visual only, with at most a soft musical swell. Cost ≈ 1.3k credits (12 effects ≈ 17 each,
+**WP-17b firework sounds (proposed, awaiting the owner's OK; not generated yet).** Placed by `tools/master-mix.js`
+from the s10 shell timetable (`SHELLS` in `s10-finale.js`) on their own bus, levelled under the music.
+
+| Id | Sound | ≈ s | Placed |
+|---|---|---|---|
+| s10-fw-launch-a | soft firework launch: short rising whistle-hiss, distant, gentle attack | 1.2 | every launch (alternating) |
+| s10-fw-launch-b | soft launch thump + short airy rise, distant | 1.0 | every launch (alternating) |
+| s10-fw-burst-s | small distant burst, rounded and muffled, no sharp crack | 1.5 | small shells |
+| s10-fw-burst-m | medium distant burst, warm low pop with a soft sizzle | 2.0 | most shells |
+| s10-fw-burst-l | large distant burst, deep rounded boom, soft attack, long tail | 3.0 | big shells |
+| s10-fw-crackle | gentle glitter crackle tail, fine sparkling fizz fading out | 3.0 | glitter and chrysanthemum shells |
+| s10-fw-willow | soft hissing willow cascade, falling shimmer | 4.0 | willow canopies |
+| s10-fw-crown | deep soft-attack boom swelling into a long warm crackle | 5.0 | the gold crown |
+
+Before WP-17b, fireworks (s10) were visual only, with at most a soft musical swell. Cost ≈ 1.3k credits (12 effects ≈ 17 each,
 5 re-run with an explicit length setting because the model ignored lengths in the prompt; whistle 900).
 Gotcha for re-takes: set `duration_seconds` on the node; a length written in the prompt is ignored.
 

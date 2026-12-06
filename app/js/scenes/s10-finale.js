@@ -33,38 +33,48 @@ const B = beatGrid(beats);
 const C = cueSheet(cues, B);
 const duration = 116;
 
-// Fireworks: 3D point shells (sphere, tilted ring, double, willow), launched so each bloom lands on a beat, across
-// open sky (left edge and right half; the tree is in between). They build like a real display (WP-11 review: the
-// finale felt sparse): singles every second beat → volleys on each downbeat → a barrage on every beat with gold
-// willow canopies → a crown of willows, then the sky clears for the pets' wave.
+// Fireworks (WP-17b): a real display's story, each bloom landing on a beat across open sky (left edge and right
+// half; the tree is in between): single shells every second beat → pairs on the downbeats → volleys → a quiet hang
+// with a heart for the tender bars → a barrage with gold willow canopies → the gold crown on the last downbeat, then
+// the sky clears for the pets' wave. Every shell rises from behind the tree or the gift tower (lx) with a trail.
+// SHELLS (below) is the timetable tools/master-mix.js places the firework sounds from, so sound and picture can't drift.
 const RISE = 1.0;
 const FIREWORKS = [];
 {
   const f0 = B.at(C.at('fireworks')).n + 2, fEnd = B.at(C.at('wave') - 2).n;
   const span = fEnd - f0;
+  const TYPES = ['peony', 'chrysanthemum', 'ring', 'double', 'crossette', 'glitter'];
   const shell = (n, i, o = {}) => {
     const left = o.left ?? rand(i + 0.1) < 0.25;
+    const type = o.type ?? TYPES[i % TYPES.length];
+    const x = o.x ?? (left ? 0.03 + rand(i + 0.2) * 0.12 : 0.56 + rand(i + 0.3) * 0.38);
     FIREWORKS.push({
-      t0: B.time(n) - RISE, rise: RISE, seed: i,
-      x: o.x ?? (left ? 0.03 + rand(i + 0.2) * 0.12 : 0.56 + rand(i + 0.3) * 0.38),
+      t0: B.time(n) - RISE, rise: RISE, seed: i, x,
+      lx: x < 0.5 ? 0.3 + rand(i + 0.8) * 0.12 : 0.8 + rand(i + 0.9) * 0.12,   // behind the tree / the boxes
       y: o.y ?? 0.12 + rand(i + 0.4) * 0.3,
       color: o.color ?? SHOW_HUES[i % SHOW_HUES.length],
       radius: o.radius ?? 0.14 + rand(i + 0.5) * 0.08,
-      type: o.type ?? ['peony', 'ring', 'double', 'willow'][i % 4],
+      type,
       tilt: 1.0 + rand(i + 0.6) * 0.45,                 // ring seen as a tilted ellipse, never edge-on
-      color2: o.color2 ?? (i % 4 === 3 ? 'candle' : 'snow'),
-      count: o.count ?? 90,
-      ...((o.type ?? ['peony', 'ring', 'double', 'willow'][i % 4]) === 'willow' && !o.color ? { color: 'gold', color2: 'candle' } : {}),
+      color2: o.color2 ?? (type === 'glitter' ? 'gold' : i % 4 === 3 ? 'candle' : 'snow'),
+      count: o.count ?? (type === 'chrysanthemum' ? 70 : 90),
+      ...(type === 'willow' && !o.color ? { color: 'gold', color2: 'candle' } : {}),
     });
   };
   let i = 0;
   for (let n = f0; n < fEnd - 2 * B.perBar; n++) {
-    const k = (n - f0) / span, down = (n % B.perBar) === 0;
-    if (k < 0.3) { if (n % 2 === 0) shell(n, i++, { radius: (down ? 0.2 : 0.14) + rand(i) * 0.06 }); }
-    else if (k < 0.65) {
+    const k = (n - f0) / span, down = (n % B.perBar) === 0, beat = n % B.perBar;
+    if (k < 0.25) { if (n % 2 === 0) shell(n, i++, { radius: (down ? 0.2 : 0.14) + rand(i) * 0.06, type: ['peony', 'chrysanthemum', 'ring'][i % 3] }); }
+    else if (k < 0.5) {                                                  // pairs
       if (down) { shell(n, i++, { left: true, radius: 0.18 }); shell(n, i++, { left: false, radius: 0.24 }); }
-      else if (n % 2 === 0) shell(n, i++);
-    } else {
+      else if (beat === 2) shell(n, i++);
+    } else if (k < 0.58) {                                               // volleys
+      if (down) [0.62, 0.78, 0.92].forEach((x, j) => shell(n, i++, { x, y: 0.14 + 0.08 * (j % 2), radius: 0.17 }));
+      else shell(n, i++, { radius: 0.15 });
+    } else if (k < 0.68) {                                               // the quiet hang
+      if (down && !FIREWORKS.some((f) => f.type === 'heart')) shell(n, i++, { x: 0.74, y: 0.22, type: 'heart', color: 'rose', color2: 'gold', radius: 0.2, count: 110 });
+      else if (down) shell(n, i++, { type: 'glitter', radius: 0.18 });
+    } else {                                                             // the barrage
       shell(n, i++, { radius: 0.15 + rand(i) * 0.08 });
       if (down) [0.6, 0.75, 0.9].forEach((x, j) => shell(n, i++, { x, y: 0.16 + 0.05 * j, type: 'willow', radius: 0.2, count: 70 }));
     }
@@ -72,10 +82,13 @@ const FIREWORKS = [];
   // The crown: five gold willows across the sky on the last downbeat, hanging as the music turns.
   const crown = fEnd - 2 * B.perBar;
   [0.08, 0.58, 0.7, 0.82, 0.94].forEach((x, j) => shell(crown, i++, { x, y: 0.14 + (j % 2) * 0.06, type: 'willow', radius: 0.26, count: 90, color: 'gold', color2: 'candle' }));
+  FIREWORKS.slice(-5).forEach((f) => { f.crown = true; });
 }
-// PERF.fireworks valve (WP-13a, off by default): every third non-willow shell can be skipped; the willow canopies and
-// the crown stay, so the display still builds.
-FIREWORKS.forEach((f, i) => { f.lite = f.type !== 'willow' && i % 3 === 2; });
+// PERF.fireworks valve (WP-13a, off by default): every third non-willow shell can be skipped; the willow canopies, the
+// heart and the crown stay, so the display still builds.
+FIREWORKS.forEach((f, i) => { f.lite = f.type !== 'willow' && f.type !== 'heart' && i % 3 === 2; });
+/** WP-17b: the shell timetable in scene seconds (launch, burst = launch + rise), for the firework sounds. */
+export const SHELLS = FIREWORKS.map((f) => ({ launch: f.t0, burst: f.t0 + f.rise, type: f.type, size: f.radius, x: f.x, crown: !!f.crown, lite: f.lite }));
 // Gold spark fountains on the floor line (between the tree and the tower, and at the far left) under the volleys.
 const FOUNTAINS = (() => {
   const a = C.at('fireworks'), z = C.at('wave') - 2, k = (q) => B.quantize(a + (z - a) * q);

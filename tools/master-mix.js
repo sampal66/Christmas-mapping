@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
-const { scriptLines, sceneTable } = require('./show-table');
+const { ROOT, scriptLines, sceneTable } = require('./show-table');
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : dflt; };
@@ -87,8 +87,33 @@ const SFX = [
   ['s10-sfx-sleigh', 's10-finale', 'sleigh', 0],
 ];
 
+// WP-17b: the s10 firework sounds, placed from the scene's own shell timetable (s10-finale.js `SHELLS`), so they
+// land on each launch and burst exactly. Owner decision 2026-12-06: real but balanced (a dog and a baby in the room):
+// own bus, levelled under the music (FW level), soft-knee compression that rounds the attacks, high cut. Variants are
+// picked per shell (seeded) with ± 1.5 dB variation. Missing files are skipped like any other source.
+const FW = {
+  launch: ['s10-fw-launch-a', 's10-fw-launch-b'],
+  burst: { s: 's10-fw-burst-s', m: 's10-fw-burst-m', l: 's10-fw-burst-l' },
+  tail: { glitter: 's10-fw-crackle', willow: 's10-fw-willow', chrysanthemum: 's10-fw-crackle' },
+  crown: 's10-fw-crown',
+  bus: 'acompressor=threshold=0.08:ratio=4:attack=1:release=250:knee=6,lowpass=f=9000',
+};
+function fireworkRows(shells) {
+  const rnd = (k) => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };
+  const rows = [];
+  shells.forEach((f, i) => {
+    const g = () => (rnd(i * 7 + rows.length) - 0.5) * 3;
+    rows.push({ id: FW.launch[i % 2], at: f.launch, gain: -5 + g() });
+    if (f.crown) { if (i === shells.findIndex((x) => x.crown)) rows.push({ id: FW.crown, at: f.burst, gain: 0 }); return; }
+    rows.push({ id: FW.burst[f.size >= 0.22 ? 'l' : f.size < 0.16 ? 's' : 'm'], at: f.burst, gain: g() });
+    if (FW.tail[f.type]) rows.push({ id: FW.tail[f.type], at: f.burst + 0.4, gain: -4 + g() });
+  });
+  return rows;
+}
+
 // Loudness targets (LUFS) each source is levelled to before mixing, and the master target (DESIGN_SYSTEM §08).
-const LEVEL = { music: -17, voice: -15, sfx: -23 };
+// fw: each firework sound before the bus (bursts sit ≈ 6 dB under the music's level).
+const LEVEL = { music: -17, voice: -15, sfx: -23, fw: -23 };
 const DUCK_DB = -7;          // music under speech
 const DUCK_RAMP = 0.35;      // s
 const MUSIC_FADE_IN = 0.8;   // s: each scene's music swells in rather than starting at full level
@@ -217,6 +242,14 @@ function suddenJumps(file, top = 8) {
       : Array.isArray(o.loopTo) ? s.at(o.loopTo[0]) + o.loopTo[1] : s.at(o.loopTo));
     inputs.push({ file, kind: 'sfx', at, from: 0, len: until ? until - at : duration(file), loop: !!until, gainDb: o.gain || 0, fadeOut: until ? 1 : 0, label: id });
   }
+  // WP-17b: firework sounds from the s10 shell timetable
+  const s10 = scenes.find((x) => x.id === 's10-finale');
+  const { SHELLS } = await import(path.join(ROOT, 'app/js/scenes/s10-finale.js'));
+  for (const r of fireworkRows(SHELLS || [])) {
+    const file = findSource(src, r.id);
+    if (!file) { missing.push(r.id); continue; }
+    inputs.push({ file, kind: 'fw', at: s10.start + r.at, from: 0, len: duration(file), gainDb: r.gain, label: r.id });
+  }
   const uniqMissing = [...new Set(missing)];
   if (uniqMissing.length) {
     console.warn(`missing ${uniqMissing.length} source file(s): ${uniqMissing.join(', ')}`);
@@ -236,7 +269,7 @@ function suddenJumps(file, top = 8) {
   // filter graph: each input trimmed, levelled, faded, delayed to its show time; three buses; music ducked
   const speech = lines.filter((l) => l.len).map((l) => [l.t, l.t + l.len]);
   const fa = [], fc = [];
-  const bus = { music: [], voice: [], sfx: [] };
+  const bus = { music: [], voice: [], sfx: [], fw: [] };
   inputs.forEach((i, n) => {
     fa.push(...(i.loop ? ['-stream_loop', '-1'] : []), '-ss', String(i.from), '-t', String(i.len.toFixed(3)), '-i', i.file);
     // music enters with a short swell (the previous scene's music has just faded out), others click-free
@@ -253,7 +286,8 @@ function suddenJumps(file, top = 8) {
     if (!list.length) { fc.push(`anullsrc=r=${RATE}:cl=stereo,atrim=0:${total}[${name}]`); return; }
     fc.push(`${list.join('')}amix=inputs=${list.length}:normalize=0:duration=longest[${name}]`);
   };
-  mixBus('mus0', bus.music); mixBus('voc', bus.voice); mixBus('sfx', bus.sfx);
+  mixBus('mus0', bus.music); mixBus('voc', bus.voice); mixBus('sfx0', bus.sfx); mixBus('fw0', bus.fw);
+  fc.push(`[fw0]${FW.bus}[fw]`, `[sfx0][fw]amix=inputs=2:normalize=0:duration=longest[sfx]`);   // WP-17b: firework bus
   const exprFile = path.join(out, 'duck-expr.txt');
   fs.writeFileSync(exprFile, duckExpr(speech));
   fc.push(`[mus0]volume='${fs.readFileSync(exprFile, 'utf8')}':eval=frame[mus]`);
