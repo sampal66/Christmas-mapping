@@ -3,7 +3,7 @@
 // A warm ripple from the lit star, footlights burst, a sparkle trail where the sleigh will fly, soft fireworks,
 // then the stars gather into the family portrait (a star-swarm portrait from one family photo: family-portrait.js) and
 // "¡Feliz Navidad!". Fades to the starfield (TREATMENT §04).
-import { cueSheet, beatGrid, megaTree, firework3d, sparkleBurst, footlights, boxFaces, towerGlow, snowfall,
+import { cueSheet, beatGrid, megaTree, firework3d, sparkleBurst, footlights, boxFaces, towerGlow, cottageFace, snowfall,
   starHalo, projectedStar, loadFonts, portraitSwarm,
   cloudScatter, cloudSphere, cloudText, formation, renderCloud, sweepColors,
   glowSprite, dot, additive, glowStroke, easeInOutSine, clamp, rand, sparkFountain } from '../fx/index.js';
@@ -12,7 +12,7 @@ import { BEATMAPS } from './beatmaps.js';
 import { FAMILY_PORTRAIT } from './family-portrait.js';
 import { drawClip, preloadClips } from '../fx/clips.js';
 import { skyBase, stripSnow, from, beatClock, boxFace, BOX_ZONES } from './common.js';
-import { stageLayout, drawPets, drawGuest, preloadTracks, act, talk, PETS, aspectFix } from './stage.js';
+import { stageLayout, stagePets, drawPets, drawGuest, preloadTracks, act, talk, PETS, aspectFix } from './stage.js';
 import { curtains, curtainOpen } from '../fx/curtains.js';
 import { PERF } from '../perf.js';
 
@@ -119,12 +119,12 @@ const SLEIGH = 's10-santa-sleigh', SWOOP = 's10-santa-swoop', GOODNIGHT = 's10-s
 const SANTA = { [SLEIGH]: [1, [0.08, 0.62]], [SWOOP]: [1 / 0.965, [0.059, 0.678]], [GOODNIGHT]: [1 / 1.084, [0.059, 0.672]] };
 const SLEIGH_H = 0.15;                   // the sleigh loop's frame height, share of the wall height
 const NIGHT_AT = 0.3, NIGHT_LEN = 5.5;   // goodnight pass: s after `title`, s long
-// The pets' wave: each arrives in star dust just before `wave`, waves (staggered 0.3 s, left → right), stays on
+// The pets' wave: each arrives (a night-sky arrival, WP-22) just before `wave`, waves (staggered 0.3 s, left → right), stays on
 // stage while Orion says s10-orion-01 (wave +8, 4.5 s: his arc pays off with the pets there, WP-12 R4 / F1), then
-// rises away in star dust as the family portrait starts forming.
+// leaves (rising star / snow gust) as the family portrait starts forming.
 const PETS_OUT = C.at('wave') + 12.6;
 // WP-14b: a small rabbit in a blue jacket (after Beatrix Potter, 1902; never named on screen) waves with them from
-// the gift tower between the cats, after the pets' staggered waves, then leaves in star dust before his wave clip
+// the gift tower between the cats, after the pets' staggered waves, then leaves before his wave clip
 // would freeze on its last frame.
 const RABBIT = 's10-rabbit-wave', RABBIT_AT = C.at('wave') + 1.2, RABBIT_OUT = RABBIT_AT + 5.4;
 const PETS_GONE = PETS_OUT + 3.5;        // last pet's dissolve + rising sparkles done
@@ -193,9 +193,8 @@ export default {
         snowfall(ctx, w, h, soft, { density: 0.5 * B.steps(local, C.at('wave'), 8), alpha: A });
         if (local > C.at('wave') - 2.5 && local < PETS_GONE) {
           const L = stageLayout(env, w, h);
-          drawPets(ctx, L, WAVES, local, { inAt: C.at('wave') - 2.2, outAt: PETS_OUT });
-          const { x: rx, y: ry } = L.guest;
-          drawGuest(ctx, L, 'rabbit', RABBIT, local, { x: rx, y: ry, flip: true, inAt: C.at('wave') - 2.2, outAt: RABBIT_OUT, at: RABBIT_AT });
+          drawPets(ctx, L, WAVES, local, { inAt: C.at('wave') - 2.2, outAt: PETS_OUT, via: { alaska: ['twinkle', 'rise'] } });   // WP-22
+          drawGuest(ctx, L, 'rabbit', RABBIT, local, { ...L.guest, flip: true, inAt: C.at('wave') - 2.2, outAt: RABBIT_OUT, at: RABBIT_AT });
         }
         // The family portrait: forms out of the swarm, holds still facing the room, flies back for the greeting.
         const famAt = C.at('family-constellation'), pEnd = C.at('title') + PORTRAIT_OUT - famAt;
@@ -249,6 +248,13 @@ export default {
         boxFaces(ctx, w, h, local, { beats: B, shift: f.top ? 0 : B.beatLen / 2, mode: fw > 0.5 ? 'all' : 'cells', face: f.face,
           colors: f.top ? ['plum', 'rose'] : ['cranberry', 'gold'], level: A * (0.4 + 0.4 * fw) * (1 - 0.5 * fam) * (1 - 0.75 * wv), seed: f.top ? 5 : 6 });
         towerGlow(ctx, w, h, t, { face: f.face, top: f.top, level: f.top ? 0.16 : 0.13, alpha: A * wv });
+        // WP-20: the cottage opens for the wave: the cats in their windows, the rabbit in the door.
+        cottageFace(ctx, w, h, t, { box: f.box, face: f.face, alpha: A * wv, stage: true });
+        if (wv > 0) {
+          const SL = stagePets(zoneId, ctx, w, h, t, env, WAVES, local, { inAt: C.at('wave') - 2.2, outAt: PETS_OUT, alpha: A * wv });
+          if (SL) drawGuest(ctx, SL, 'rabbit', RABBIT, local, { ...SL.guest, here: zoneId, flip: true, inAt: C.at('wave') - 2.2, outAt: RABBIT_OUT, at: RABBIT_AT });
+          SL?.frames();
+        }
         break;
       }
       case 'tree': {

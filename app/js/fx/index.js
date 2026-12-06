@@ -8,6 +8,7 @@ export * from './tree.js';
 export * from './bursts.js';
 export * from './stage.js';
 export * from './transitions.js';
+export * from './sky-arrivals.js';
 export * from './title.js';
 export * from './constellations.js';
 export * from './points3d.js';

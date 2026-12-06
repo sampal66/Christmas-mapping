@@ -4,9 +4,9 @@
 // The star's motion is star-story.js's drawReturn: Pooh's pot and Connor's mouth are placed on its path.
 import { cueSheet, loadFonts, easeInOutSine, clamp } from '../fx/index.js';
 import { drawReturn, RETURN_PATH, carryWalk, walkSpan } from './star-story.js';
-import { stageLayout, towerRow, trackClips, xfadeAlphas, drawPets, drawPetClip, preloadTracks, talk, look, act, CONNOR_MOUTH, PET_SIZE } from './stage.js';
+import { stageLayout, stagePets, xfadeAlphas, drawPets, drawPetClip, preloadTracks, talk, look, act, CONNOR_MOUTH, PET_SIZE } from './stage.js';
 import { preloadClips } from '../fx/clips.js';
-import { BOX_ZONES, storyTower, skyBase } from './common.js';
+import { BOX_ZONES, storyTower, storyAlpha, skyBase } from './common.js';
 import { stripStarPath, pixelAspect } from '../fx/strip.js';
 
 const cues = [{ t: 0, name: 'pooh-in' }, { t: 15, name: 'found' }, { t: 30, name: 'carry' }, { t: 50, name: 'fly' }, { t: 60, name: 'settle' }, { t: 71, name: 'out' }];
@@ -42,9 +42,6 @@ const tracks = {
   ],
 };
 
-// s07's tower top, left → right (WP-16): Alaska facing right as before, then the cats facing left,
-// laid out from the clips each plays in this scene.
-const TOWER = [{ who: 'alaska', flip: false, ids: trackClips(tracks) }, { who: 'orion', ids: trackClips(tracks) }, { who: 'gandalf', ids: trackClips(tracks) }];
 
 /** Pooh: drifts down from above the wall, bobs on his balloon, holds still while the star is in his pot, floats off. */
 function drawPooh(ctx, L, w, h, local, env) {
@@ -76,7 +73,11 @@ export default {
   zones: ['wall', 'star', ...BOX_ZONES, 'rightStrip'],
   enter() { loadFonts(); preloadTracks(tracks); preloadClips([POOH, POOH_HOLD, POOH_WAVE]); },
   draw(zoneId, ctx, w, h, t, local, env) {
-    if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration)) return;
+    if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration)) {
+      // WP-20: the cats watch from their windows and Alaska from the open door
+      stagePets(zoneId, ctx, w, h, t, env, tracks, local, { inAt: c('found') - 4, outAt: c('out'), override: (SL) => ({ alaska: SL.atDoor('alaska') }), alpha: storyAlpha(local, c('out'), duration) })?.frames();
+      return;
+    }
     if (zoneId === 'rightStrip') {
       // WP-13a: the star's path home lights up round the corner while it is found and carried, then guides it in.
       skyBase(zoneId, ctx, w, h, t);
@@ -87,18 +88,18 @@ export default {
     const L = zoneId === 'wall' ? stageLayout(env, w, h) : null;
     const unit = L ? L.H * L.k * PET_SIZE.connor : undefined;
     drawReturn(zoneId, ctx, w, h, t, local, env, C, () => {
-      // WP-16: no chimney in s07. Alaska, Orion and Gandalf fill the whole tower top (TOWER), so it has no room.
+      // WP-20: the cats and Alaska are in the cottage (box zones above), clear of Connor.
       drawPooh(ctx, L, w, h, local, env);
       // Connor faces left (toward the tree) all scene, his mouth on the star's path: at PAW, then a few steps
-      // toward the tree. Alaska joins the cats on the tower, out of his way, each clear of the next (WP-16).
+      // toward the tree.
       const P = (v) => { const q = env?.from?.('backdrop', ...v) || [0.53 + v[0] * 0.47, v[1]]; return [q[0] * w, q[1] * h]; };
       const mouthX = P(RETURN_PATH.paw)[0] - carryWalk(local, C).d * unit;
-      const [alaska, orion, gandalf] = towerRow(L, TOWER);
+      const alaska = L.atDoor('alaska');
       drawPets(ctx, L, tracks, local, {
         inAt: c('found') - 4, outAt: c('out'),
         override: {
           connor: { x: mouthX + CONNOR_MOUTH * L.H * L.k * PET_SIZE.connor, flip: true },
-          alaska, orion, gandalf,
+          ...(alaska && { alaska }),
         },
       });
     }, { unit });

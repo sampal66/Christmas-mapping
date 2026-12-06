@@ -125,6 +125,11 @@ sparkles) are drawn in code, not in the clip.
   accents never exceed 2.5 per second at any tempo (the beat grid enforces it).
 - **Easing:** `easeInOutSine` for glows and washes, `easeOutBack` for pops, `linear` only for chases and snow.
 - **Transitions:** iris wipes, page-turns, snow swirls and fades through black. No hard cuts.
+- **Character arrivals and exits are night-sky things, never a spiral or a galaxy** (owner 2026-12-06, WP-22;
+  `fx/sky-arrivals.js`): a shooting star landing (Alaska), a snow gust (Connor), sky stars twinkling together, a small
+  constellation drawing itself (s08), a star rising away. Each pet keeps its own, so two arriving together never look
+  alike; window/door pets come and go with the room light (WP-20). The lost star leaves (s03) and comes home (s07)
+  with the same comet tail. s06 rides fly through the Milky Way, a meteor shower and the aurora.
 - **Intensity:** the audience is adult, so bold colour changes, big washes and firework blooms are fine, as long as
   they stay inside the limits below.
 - **Safety limits (non-negotiable):**
@@ -143,7 +148,7 @@ sparkles) are drawn in code, not in the clip.
 | `wall` | big canvas | snow, sky, edge traces, fireworks |
 | `backdrop` | scenery behind the stage; the characters' set | night sky, title cards, photo frames; pets walk on a ground line just above the (black, non-reflecting) sideboard top |
 | `stage` | thin strip at the sideboard top (the front is out of the beam) | footlights only |
-| `box1`, `box1Side`, `box2`, `box2Side` | gift-box tower (small box stacked on the big one); front and left side of each are mapped | faces light up, ribbons and light sweeps wrap round the corner, boxes "open", characters peek out |
+| `box1`, `box1Side`, `box2`, `box2Side` | gift-box tower (small box stacked on the big one); front and left side of each are mapped | faces light up, ribbons and light sweeps wrap round the corner, boxes "open"; in the story scenes the tower is a snowy cottage and its front faces are **stages** (WP-20): the cats stand in the lit windows (Orion top box, Gandalf bottom box right), guests and s07 Alaska in the open door, drawn on the box face itself |
 | `tree` | the star of the light show | colour waves, sparkles, spirals, ornament pops |
 | `star` | tree top | glow, the star's arrival, the finale spotlight |
 | `rightStrip` | ambience | snow spill, glow continuation |
@@ -187,6 +192,8 @@ Which scene uses which zone: [TREATMENT §07](TREATMENT.md).
 - **Show night (WP-18):** one big **Start show** button (≥ 64 px) first in the panel: plays + fullscreen in one tap. Everything else is in folding sections (closed by default) so the panel never needs a scroll, which would exit fullscreen on the iPad.
 
 ## Changelog
+- **2026-12-06** — §06: night-sky arrivals/exits, comet-tail lost star, Milky Way rides; no spirals or galaxies (WP-22).
+- **2026-12-06** — §07: the gift boxes are live stages: pets in the cottage windows and door (WP-20).
 - **2026-12-06** — §03: darker sky by default (`?sky=`), owner wall test (WP-19); points of light are drawn round on every zone.
 - **2026-12-06** — §05: s05 Mickey is a 1928 cartoon drawn in code on the old-film screen, not a star swarm (owner; WP-21).
 - **2026-12-06** — §10: Start show button + folded panel (WP-18).

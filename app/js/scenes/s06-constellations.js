@@ -6,7 +6,7 @@
 // (fx/portrait-swarm.js): each pet as a star-swarm portrait of its cartoon art (owner, 2026-11-18).
 import { cueSheet, beatGrid, twinkleStars, shootingStars, starHalo, glowSprite, dot, additive, sparkleBurst,
   cloudScatter, cloudConstellation, cloudGroup, cloudStar, formation, renderCloud, sweepColors, nebula,
-  drawCard, shapeRect, loadAtlasArt, atlasLabel, warpField, aurora, galaxy, megaTree, prog, smooth,
+  drawCard, shapeRect, loadAtlasArt, atlasLabel, aurora, milkyWay, megaTree, prog, smooth,
   formationState, projector, drawStar, lostStar, portraitSwarm, PET_PORTRAITS, COW_MOON,
   ORION, CANIS_MAJOR, CANIS_MINOR, FELIS, easeInOutSine, clamp } from '../fx/index.js';
 import { BEATMAPS } from './beatmaps.js';
@@ -44,8 +44,8 @@ const ART = [
   { from: 'felis', to: 'cut', parts: [{ shape: FELIS, size: 1.05, label: 'FELIS' }] },
 ];
 
-// The rollercoaster: each constellation is a calm pause; between them a "ride" (warp-speed stars, comets, aurora, a
-// galaxy sweeping past, meteors down the tree) builds for 3.5 s, peaks while the swarm flies to the next figure and
+// The rollercoaster: each constellation is a calm pause; between them a "ride" through the night sky (WP-22: the
+// Milky Way drifting past, a meteor shower, the aurora; meteors down the tree; no galaxy or warp streaks) builds for 3.5 s, peaks while the swarm flies to the next figure and
 // settles by +6 s. The engraving grows out from the stars as they settle (cue + 5.5 s → +10.5 s), then its name, and holds.
 const RIDES = [['orion', 0.7], ['canis', 1], ['felis', 1], ['cut', 1]];
 function ride(local) {
@@ -57,7 +57,6 @@ function ride(local) {
   });
   return { e, which, p: which >= 0 ? prog(local, C.at(RIDES[which][0]) - 3.5, C.at(RIDES[which][0]) + 6) : 0 };
 }
-const GALAXY_COLORS = [['ice', 'plum', 'snow'], ['rose', 'plum', 'snow'], ['pine', 'ice', 'snow'], ['gold', 'candle', 'snow']];
 const art = new Map();                                    // src → tinted canvas, once loaded
 function loadArt() {
   for (const g of ART) for (const p of g.parts) loadAtlasArt(p.shape.src, 'ice').then((c) => { if (c) art.set(p.shape.src, c); });
@@ -158,13 +157,12 @@ export default {
           cx: SWARM.cx, cy: SWARM.cy, scale: SWARM.scale, dist: 2.6,
           rotY: 0.5 * Math.sin(bt * 0.16), rotX: 0.16 * Math.sin(bt * 0.12),
         };
-        // The ride between constellations: aurora, a galaxy sweeping past, warp-speed stars and comets.
+        // The ride between constellations: the aurora, the Milky Way drifting past and a meteor shower.
         const R = ride(local);
         if (R.e > 0.01) {
           aurora(ctx, w, h, t, { alpha: A * 1.3 * R.e, area: [0.3, 1], height: 0.45, colors: ['pine', 'ice'] });
-          galaxy(ctx, w, h, t, { x: 1.08 - 0.75 * R.p, y: 0.18 + 0.12 * (R.which % 2), size: 0.27, tilt: 1.0, rot: t * 0.25, alpha: A * 0.85 * R.e, colors: GALAXY_COLORS[R.which] });
-          warpField(ctx, w, h, t, { intensity: A * R.e, cx: SWARM.cx, cy: SWARM.cy, seed: 3 + R.which });
-          shootingStars(ctx, w, h, t, { every: 0.9, dur: 0.8, seed: 17 + R.which, alpha: A * R.e, area: [0.35, 0, 1, 0.55] });
+          milkyWay(ctx, w, h, t, { p: R.p, alpha: A * 0.9 * R.e, tilt: R.which % 2 ? -0.5 : -0.25, seed: 5 + R.which });
+          for (let j = 0; j < 3; j++) shootingStars(ctx, w, h, t + j * 0.37, { every: 1.1, dur: 0.7, seed: 17 + R.which * 3 + j, alpha: A * R.e, area: [0.3, 0, 1, 0.5] });
         }
         // The pause: the atlas engraving and its dimmed name, a couple of seconds after the stars have formed.
         for (const g of ART) {
@@ -246,8 +244,8 @@ export default {
       case 'rightStrip':
         skyBase(zoneId, ctx, w, h, soft);
         stripSnow(ctx, w, h, soft, (0.6 * sky + 0.2) * (1 - 0.6 * ride(local).e), A);
-        // the warp streaks carry on round the corner (vanishing point off to the left)
-        warpField(ctx, w, h, t, { intensity: A * 0.8 * ride(local).e, cx: -1.5, cy: 0.35, seed: 41 });
+        // the meteor shower carries on round the corner
+        shootingStars(ctx, w, h, t, { every: 1.3, dur: 0.7, seed: 41, alpha: A * 0.8 * ride(local).e, area: [0, 0, 1, 0.5] });
         break;
     }
   },

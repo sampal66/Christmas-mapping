@@ -50,7 +50,7 @@ export function storyTower(zoneId, ctx, w, h, t, local, outAt, end, opts = {}) {
   if (!f) return false;
   const alpha = storyAlpha(local, outAt, end);
   towerGlow(ctx, w, h, t, { face: f.face, top: f.top, level: f.top ? 0.16 : 0.13, alpha, ribbon: false });
-  cottageFace(ctx, w, h, t, { box: f.box, face: f.face, alpha, flicker: opts.flicker || 0 });
+  cottageFace(ctx, w, h, t, { box: f.box, face: f.face, alpha, flicker: opts.flicker || 0, stage: true });   // WP-20: openings are stages
   return true;
 }
 

@@ -13,7 +13,7 @@
 // (WP-14a: look-up → look-loop, hide → peek). Between events the pet plays its idle loop. Every change of clip cross-fades over XFADE seconds. A missing or still-loading
 // clip simply isn't drawn.
 import { drawClip, preloadClips, EAR_FADE } from '../fx/clips.js';
-import { easeInOutSine, clamp, starDustArrive, starDustLeave, chimneyPuff } from '../fx/index.js';
+import { easeInOutSine, clamp, ARRIVE, LEAVE, chimneyPuff, stageSpot, stageRoom, stageFrames } from '../fx/index.js';
 import { RETURN_PATH } from './star-story.js';
 import { spanAt } from '../stage-model.js';
 
@@ -239,27 +239,85 @@ export function stageLayout(env, w, h) {
   const span = freeSpan(treeR, box[0], blocked, need);
   const floor = row(dogs, span[0], span[1], MAX_GAP * H * k, true);
 
-  // Tower: in s03 the guest spot is empty, so Gandalf's s03 clips (the bat swing, the ready crouch) may use it and
-  // don't count toward his reach.
-  const cats = towerRow(L, [
-    { who: 'orion' },
-    { reach: [0, 1].map((i) => Math.max(...['velveteen', 'rabbit'].map((g) => reachPx(L, g, ALL_CLIPS, true)[i]))) },   // guest spot
-    { who: 'gandalf', ids: ALL_CLIPS.filter((id) => !id.startsWith('s03-')) },
-    'chimney',
-  ]);
+  // WP-20 (owner: nobody on the floor can see the tower top): the cats live in the cottage's windows and the guests in
+  // its open door (COTTAGE `stage` items in fx/stage.js). They are drawn on the box face itself (the boxes straddle
+  // the room corner and the floor seam, outside the wall zone), clipped to the opening: call stagePets from the box
+  // zones. Their slots carry `zone`; drawPets on the wall skips them.
+  const spot = (name) => stagePane(env, w, h, name);
+  const paneSlot = (sp, who) => {
+    if (!sp) return null;
+    // A toy cottage: the pet is sized to stand in the opening (head clear of the top, body within its width). fit is
+    // the scale drawPets/drawGuest apply round the feet.
+    const ph = H * (PET_SIZE[who] ?? GUEST_SIZE[who] ?? 0.75), pw = ph * (BODY[who] ?? 0.6) * L.k;   // guests: a slim rabbit
+    const fit = Math.min((0.8 * sp.paneH) / ph, (0.9 * sp.paneW) / pw);
+    return { x: sp.sill[0], y: sp.sill[1] - 0.02 * sp.paneH, flip: true, pane: sp.poly, paneW: sp.paneW, fit, zone: sp.zone };
+  };
+  const orion = paneSlot(spot('orion'), 'orion'), gandalf = paneSlot(spot('gandalf'), 'gandalf'), door = spot('door');
+  // the chimney stays on the roof (scenery: it reads from the floor as a puff of smoke on the wall)
+  const chimney = xy(L.towerAt(0.82));
+  // window spare: the opening's width less the pet's widest reach at its window size
+  const fit = (sl, who) => (sl ? sl.paneW - sl.fit * reachPx(L, who, [`pet-${who}-idle`, `pet-${who}-talk`], true).reduce((a, b) => a + b, 0) : 0);
   return {
     ...L,
     slot: {
       alaska: { x: floor.xs[0], y: floorY, flip: false },
       connor: { x: floor.xs[1], y: floorY, flip: false },
-      orion: cats[0],                                        // the cats face left, toward the team and the tree
-      gandalf: cats[2],
+      orion: orion || { ...xy(L.towerAt(0.3)), flip: true },   // the cats face left, toward the team and the tree
+      gandalf: gandalf || { ...xy(L.towerAt(0.7)), flip: true },
     },
-    guest: { x: cats[1].x, y: cats[1].y },
-    chimney: { x: cats[3].x, y: cats[3].y },
-    margin: { floor: floor.spare, tower: cats.spare },
+    guest: door ? paneSlot(door, 'rabbit') : xy(L.towerAt(0.5)),       // the larger guest sets the door's fit
+    door,
+    atDoor: (who, flip = false) => (door ? { ...paneSlot(door, who), flip } : null),   // a pet in the open door (s07 Alaska)
+    panes: [spot('orion'), spot('gandalf'), door].filter(Boolean),
+    chimney,
+    margin: { floor: floor.spare, tower: Math.min(fit(orion, 'orion'), fit(gandalf, 'gandalf')) },
     floorSpan: span, floorNeed: need, blocked,
   };
+}
+
+/**
+ * A cottage stage opening (window or door) in this zone's px: poly (corners, the door's arch included), sill (bottom
+ * centre), top y, pane width and height. Null when its box face isn't in the layout.
+ */
+export function stagePane(env, w, h, name) {
+  const sp = stageSpot(name);
+  if (!sp) return null;
+  const zone = sp.face === 'front' ? sp.box : `${sp.box}Side`;
+  const [u0, v0, u1, v1] = sp.rect;
+  let uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+  if (sp.kind === 'door') {                                  // round top: the arch spans the door's width
+    const r = (u1 - u0) / 2, cu = u0 + r, rv = r;            // faces are physical squares, so u and v share a scale
+    uv = [[u0, v1], [u0, v0 + rv]];
+    for (let i = 1; i < 12; i++) { const a = Math.PI + (i / 12) * Math.PI; uv.push([cu + Math.cos(a) * r, v0 + rv + Math.sin(a) * rv]); }
+    uv.push([u1, v0 + rv], [u1, v1]);
+  }
+  const poly = uv.map(([u, v]) => { const q = env?.from?.(zone, u, v); return q && [q[0] * w, q[1] * h]; });
+  if (!poly.every(Boolean)) return null;
+  const pt = (u, v) => { const q = env.from(zone, u, v); return [q[0] * w, q[1] * h]; };
+  const sill = pt((u0 + u1) / 2, v1), top = pt((u0 + u1) / 2, v0)[1];
+  return { zone, poly, sill, top, paneW: Math.hypot(...pt(u1, v1).map((c, i) => c - pt(u0, v1)[i])), paneH: sill[1] - top, kind: sp.kind };
+}
+
+/** WP-20: the warm rooms in the stage openings of box face `zone` (before the pets). */
+export function storyRooms(ctx, L, t, alpha = 1, zone = 'wall') {
+  (L.panes || []).forEach((p, i) => { if (p.zone === zone) stageRoom(ctx, p.poly, t, { alpha, seed: i * 2.3 }); });
+}
+
+/** The box faces that hold stage openings. */
+export const STAGE_ZONES = ['box1', 'box2'];
+
+/**
+ * WP-20: a story scene's box face: the warm rooms and the pets standing in its windows (and its door), laid out in
+ * this zone's own px. opts go to drawPets (inAt, outAt, override(L)); returns the layout, or null for other zones.
+ * Call the returned L.frames() last (after a guest in the door), to draw the window frames over them.
+ */
+export function stagePets(zoneId, ctx, w, h, t, env, tracks, local, { alpha = 1, override, ...opts } = {}) {
+  if (!STAGE_ZONES.includes(zoneId)) return null;
+  const L = stageLayout(env, w, h);
+  storyRooms(ctx, L, t, alpha, zoneId);
+  drawPets(ctx, L, tracks, local, { ...opts, override: typeof override === 'function' ? override(L) : override, zone: zoneId });
+  L.frames = () => stageFrames(ctx, w, h, { box: zoneId, face: 'front', alpha });   // after any guest in the door
+  return L;
 }
 
 /** The x-range (px) a convex polygon covers within the horizontal band y0..y1 (null: it misses the band). */
@@ -283,7 +341,7 @@ function freeSpan(a, b, blocked, need) {
 }
 const xy = ([x, y]) => ({ x, y });
 
-/** The cottage chimney and its puff (WP-13b), on the tower top right of Gandalf (L.chimney); draw before the pets. */
+/** The cottage chimney and its puff (WP-13b), on the roof; draw before the pets. */
 export function storyChimney(ctx, L, t, alpha) {
   chimneyPuff(ctx, 0, 0, t, { x: L.chimney.x, y: L.chimney.y, size: L.H * CHIMNEY_SIZE, alpha });
 }
@@ -332,6 +390,9 @@ export function drawPet(ctx, L, pet, events, local, opts) {
 
 // Star-dust entrances and exits (WP-08c, owner: no popping in from nowhere). Arrivals are staggered ARRIVE_GAP s apart
 // so the landing glows stay under 2.5 accents/s (DESIGN_SYSTEM §06); exits LEAVE_GAP s apart.
+// WP-22: every floor character arrives and leaves in a night-sky way of its own (fx/sky-arrivals.js), so two
+// pets arriving together never look alike; a scene may swap them (drawPets `via`).
+export const VIA = { alaska: ['meteor', 'rise'], connor: ['flurry', 'flurry'], guest: ['twinkle', 'rise'] };
 const SWIRL = 1.2, ARRIVE_GAP = 0.45, LEAVE_GAP = 0.3, DISSOLVE = 0.9, RISE = 1.8;
 
 /**
@@ -348,34 +409,60 @@ export function presence(local, i, inAt, outAt) {
 
 /**
  * All four pets in their slots (back to front: tower cats, then Alaska, then Connor in front), each arriving and
- * leaving in star dust. override[p]: slot fields (x, y, flip, alpha, hidden, inAt).
+ * leaving in its own night-sky way (VIA; via[p] = [arrive, leave] swaps it for a scene). override[p]: slot fields
+ * (x, y, flip, alpha, hidden, inAt).
  */
-export function drawPets(ctx, L, tracks, local, { inAt = 0, outAt = Infinity, override = {} } = {}) {
+export function drawPets(ctx, L, tracks, local, { inAt = 0, outAt = Infinity, override = {}, zone = 'wall', via = {} } = {}) {
   for (const p of ['orion', 'gandalf', 'alaska', 'connor']) {
     const s = { ...L.slot[p], ...(override[p] || {}) };
-    if (s.hidden) continue;
+    if (s.hidden || (s.zone || 'wall') !== zone) continue;   // WP-20: window pets are drawn on their box face
     const i = PETS.indexOf(p);
     const { alpha, scale, arrive, leave } = presence(local, i, s.inAt ?? inAt, outAt);
     // sparkles the same size for every pet (a cat's would be specks), swirls at least Alaska-sized
     const ph = L.H * PET_SIZE[p], cy = s.y - 0.5 * ph, a0 = s.alpha ?? 1, spark = 0.03 * L.H, sw = Math.max(ph, 0.75 * L.H);
+    if (s.pane) {                                            // WP-20: in a cottage window or the door
+      inPane(ctx, s.pane, local, arrive, leave, () => {
+        if (alpha > 0.01) drawPet(ctx, { ...L, H: L.H * (s.fit ?? 1) }, p, tracks[p] || [], local, { x: s.x, y: s.y, flip: s.flip, alpha: alpha * a0 });
+      });
+      continue;
+    }
     if (alpha > 0.01) {
       ctx.save();
       ctx.translate(s.x, cy); ctx.scale(scale, scale); ctx.translate(-s.x, -cy);
       drawPet(ctx, L, p, tracks[p] || [], local, { x: s.x, y: s.y, flip: s.flip, alpha: alpha * a0 });
       ctx.restore();
     }
-    starDustArrive(ctx, local, { x: s.x, y: cy, size: sw, spark, t0: arrive, dur: SWIRL, alpha: a0, seed: i + 1, dir: i % 2 ? -1 : 1 });
-    starDustLeave(ctx, local, { x: s.x, y: cy, size: ph, spark, width: ph * BODY[p] * L.k, t0: leave, dur: RISE, alpha: a0, seed: i + 5 });
+    const [inFx, outFx] = via[p] || VIA[p] || VIA.guest, width = ph * BODY[p] * L.k;
+    ARRIVE[inFx](ctx, local, { x: s.x, y: cy, size: sw, width, spark, t0: arrive, dur: SWIRL, alpha: a0, seed: i + 1, dir: s.flip ? -1 : 1 });
+    LEAVE[outFx](ctx, local, { x: s.x, y: cy, size: ph, width, spark, t0: leave, dur: RISE, alpha: a0, seed: i + 5, dir: s.flip ? -1 : 1 });
   }
+}
+
+/**
+ * Draws `fn` clipped to a stage opening, with a warm bloom in it while the character arrives (the room light comes up
+ * as they step in) and a dimmer one as they leave: no star dust inside the cottage.
+ */
+function inPane(ctx, pane, local, arrive, leave, fn) {
+  ctx.save();
+  ctx.beginPath(); pane.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
+  const bloom = Math.max(Math.sin(Math.PI * clamp((local - arrive) / 1.6)), 0.6 * Math.sin(Math.PI * clamp((local - leave) / 1.4)));
+  if (bloom > 0.01) stageRoom(ctx, pane, local, { alpha: 0.6 * bloom, glow: 1 });
+  fn();
+  ctx.restore();
 }
 
 /**
  * A WP-14b guest on the stage: arrives and leaves in star dust like the pets (as a 5th, so its swirl comes after
  * theirs), playing one clip from `at` (looped or once). opts: x, y (feet), flip, inAt, outAt, at, loop.
  */
-export function drawGuest(ctx, L, guest, id, local, { x, y, flip = false, inAt, outAt = Infinity, at = inAt, loop = false }) {
+export function drawGuest(ctx, L, guest, id, local, { x, y, flip = false, inAt, outAt = Infinity, at = inAt, loop = false, pane = null, fit = 1, zone = 'wall', here = 'wall' }) {
+  if (zone !== here) return;                                 // WP-20: a guest in the door is drawn on that box face
   const { alpha, scale, arrive, leave } = presence(local, 4, inAt, outAt);
   const ph = L.H * GUEST_SIZE[guest], cy = y - 0.5 * ph, spark = 0.03 * L.H;
+  if (pane) {                                                // WP-20: steps into the open cottage door
+    inPane(ctx, pane, local, arrive, leave, () => { if (alpha > 0.01) drawPetClip(ctx, { ...L, H: L.H * fit }, guest, id, local - at, { x, y, flip, alpha, loop }); });
+    return;
+  }
   if (alpha > 0.01) {
     ctx.save();
     ctx.translate(x, cy); ctx.scale(scale, scale); ctx.translate(-x, -cy);
@@ -383,6 +470,6 @@ export function drawGuest(ctx, L, guest, id, local, { x, y, flip = false, inAt, 
     ctx.restore();
   }
   const width = ph * (FRAME[id]?.[2] ?? 1) * 0.5 * L.k;
-  starDustArrive(ctx, local, { x, y: cy, size: Math.max(ph, 0.75 * L.H), spark, t0: arrive, dur: SWIRL, seed: 9, dir: 1 });
-  starDustLeave(ctx, local, { x, y: cy, size: ph, spark, width, t0: leave, dur: RISE, seed: 13 });
+  ARRIVE[VIA.guest[0]](ctx, local, { x, y: cy, size: Math.max(ph, 0.75 * L.H), width, spark, t0: arrive, dur: SWIRL, seed: 9 });
+  LEAVE[VIA.guest[1]](ctx, local, { x, y: cy, size: ph, spark, width, t0: leave, dur: RISE, seed: 13 });
 }

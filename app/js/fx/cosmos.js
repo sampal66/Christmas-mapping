@@ -128,3 +128,35 @@ export function galaxy(ctx, w, h, t, opts = {}) {
   }
   ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
 }
+
+/**
+ * WP-22: the Milky Way drifting past (s06 rides): a faint diagonal band of haze with dust lanes and many tiny stars,
+ * sliding across as if the sky turned under us. No spiral. opts: p (0..1, how far it has drifted across), alpha,
+ * tilt (band slope), width (share of min(w, h)), seed.
+ */
+export function milkyWay(ctx, w, h, t, opts = {}) {
+  const { p = 0.5, alpha = 1, tilt = -0.35, width = 0.22, seed = 5, count = 420 } = opts;
+  if (alpha <= 0.01) return;
+  const m = Math.min(w, h), B = width * m, L = Math.hypot(w, h) * 1.2;
+  const cx = (1.25 - 1.5 * p) * w, cy = 0.35 * h;
+  const op = ctx.globalCompositeOperation, ga = ctx.globalAlpha;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(tilt);
+  // haze across the band, brighter at its middle, with two darker dust lanes (gaps in the haze)
+  const g = ctx.createLinearGradient(0, -B, 0, B);
+  g.addColorStop(0, rgba('ice', 0)); g.addColorStop(0.35, rgba('ice', 0.07 * alpha)); g.addColorStop(0.45, rgba('snow', 0.03 * alpha));
+  g.addColorStop(0.52, rgba('candle', 0.1 * alpha)); g.addColorStop(0.62, rgba('ice', 0.03 * alpha)); g.addColorStop(0.7, rgba('plum', 0.06 * alpha));
+  g.addColorStop(1, rgba('plum', 0));
+  ctx.fillStyle = g; ctx.fillRect(-L / 2, -B, L, B * 2);
+  for (let i = 0; i < count; i++) {
+    const k = seed * 97 + i;
+    const along = (rand(k) - 0.5) * L, across = (rand(k + 0.3) + rand(k + 0.6) + rand(k + 0.9) - 1.5) * B * 0.75;
+    const r = m * (0.0018 + 0.0035 * rand(k + 0.2) ** 3) * (0.8 + 0.2 * Math.sin(t * 2 + i));
+    ctx.globalAlpha = ga * alpha * (0.35 + 0.5 * rand(k + 0.4));
+    const s = glowSprite(i % 7 ? 'snow' : i % 2 ? 'candle' : 'ice', 0.3);
+    ctx.drawImage(s, along - r * 2, across - r * 2, r * 4, r * 4);
+  }
+  ctx.restore();
+  ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
+}

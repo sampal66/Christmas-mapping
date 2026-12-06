@@ -5,7 +5,7 @@ import { cueSheet, loadFonts } from '../fx/index.js';
 import { drawEscape } from './star-story.js';
 import { BOX_ZONES, storyTower, storyAlpha, skyBase } from './common.js';
 import { stripFallingStar, pixelAspect } from '../fx/strip.js';
-import { stageLayout, storyChimney, drawPets, preloadTracks, talk, look, act } from './stage.js';
+import { stageLayout, storyChimney, stagePets, drawPets, preloadTracks, talk, look, act } from './stage.js';
 
 const cues = [{ t: 0, name: 'pets-in' }, { t: 15, name: 'tradition' }, { t: 40, name: 'bat' }, { t: 50, name: 'escape' }, { t: 71, name: 'out' }];
 const C = cueSheet(cues);
@@ -55,7 +55,10 @@ export default {
   zones: ['wall', 'star', ...BOX_ZONES, 'rightStrip'],
   enter() { loadFonts(); preloadTracks(tracks); },
   draw(zoneId, ctx, w, h, t, local, env) {
-    if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration)) return;
+    if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration)) {
+      stagePets(zoneId, ctx, w, h, t, env, tracks, local, { inAt: c('pets-in'), outAt: c('out'), alpha: storyAlpha(local, c('out'), duration) })?.frames();
+      return;
+    }
     if (zoneId === 'rightStrip') {
       // WP-13a: as the star escapes, a falling star streaks round the corner and leaves a fading sparkle trail.
       skyBase(zoneId, ctx, w, h, t);
