@@ -64,6 +64,8 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
 
+- **2026-12-06 · Fill screen** (owner photo): stage stretches to the whole iPad screen (no letterbox bands), Guided/Re-check go fullscreen. Gotcha: the model still treats the stage as the full projector frame; iPad mirroring pillarboxes it, so model zones are off in x until calibrated. sw.js v38.
+- **2026-12-06 · Play → fullscreen** (owner): ▶ Play requests fullscreen (hides the iPad clock/battery on the wall), option *Go fullscreen when the show plays* (`autoFull` in `christmas-mapping.show.v1`, default on). sw.js v37. Smoke PASS.
 - **2026-12-06 · WP-09b follow-up** (owner on the wall, after PR #28 merged): draggable Mapper panel + floating Setup card over the guides (`drag.js`), gift box front+side as one object (`boxN+`, 6 points), zone help text (`zoneHelp`). Media pack picker without `accept` (iPad greyed out .m4a). sw.js v36. Smoke PASS; pre-check not re-run (no draw change).
 
 - **2026-12-06 · WP-09b** — 0 credits. Calibrate → **Guided ▶** (`guided.js`, wired in main.js): rebuilds zones from the saved survey + hand offsets, then wall → floor line (backdrop bottom edge) → tree mask from tip → star (s03 warm star; centre = surveyed topper, checked 0.4 px) → box2/box1 front+side (move-whole first: small box may be off-centre) → right strip → occluders → Checks (floor/tower margins + paused s03/s05/s07/s10 frames on the wall). **Quick re-check** (markers + star, shift-all pad). Play auto-hides the panel. Box defaults = the built boxes (owner): big 0.40, small 0.35 centred (BOX_SPECS v2, tower top 1.54 m). sw.js v35. Smoke + pre-check PASS.

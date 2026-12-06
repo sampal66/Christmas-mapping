@@ -25,7 +25,7 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
   delay** slider with a **sync test** (beep + flash once a second: move the slider until they match), and
   music from `master-mix` in the media pack (silent clock when it's missing). **Play hides the controls** (the iPad
   mirrors to the projector, so the panel would be on the wall); tap the top-left corner to bring them back, or untick
-  *Hide these controls when the show plays*. It shows a pre-show starfield until Play. Keys: `4` Show, space
+  *Hide these controls when the show plays*. Play also goes **fullscreen** (hides the iPad clock, battery and address bar; option *Go fullscreen when the show plays*). Fullscreen ends when you leave Safari: press Play or **Fullscreen** again. It shows a pre-show starfield until Play. Keys: `4` Show, space
   play/pause, `c` continue.
 - **Media pack**: add private files (family photos, narration, the final mix) from the Files app. The picker has no type filter: iPad Safari turned `accept="image/*,audio/*"` into a photo picker and greyed out `.m4a` files in Files. Each is stored
   under its name without the extension (`photo-1.jpg` → `photo-1`). Expected names: `master-mix` (the show soundtrack) and
@@ -56,6 +56,10 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
 - **Family portrait:** built in. The finale forms a star-swarm portrait of the family from light points in
   `js/scenes/family-portrait.js` (made once from a family photo with `tools/portrait.js`; the photo is not in the repo).
   No media-pack photo is needed.
+- **Fill the whole screen** (bottom of the panel, on by default): the iPad screen is squarer than 16:9, so a letterboxed
+  stage left black bands above and below on the wall. Fill stretches the stage to the whole screen. Calibrate in
+  **fullscreen** (Guided and Quick re-check switch to it), because the show plays fullscreen and a different screen size
+  shifts the zones. Changing the option means recalibrating.
 - Hide the controls with **Hide ✕**. Tap the top-left corner to bring them back. Keys: `1/2/3` switch modes,
   `h` toggles the controls, the arrows nudge.
 
