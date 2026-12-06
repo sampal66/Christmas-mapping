@@ -23,7 +23,7 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
   mirrors to the projector, so the panel would be on the wall); tap the top-left corner to bring them back, or untick
   *Hide these controls when the show plays*. It shows a pre-show starfield until Play. Keys: `4` Show, space
   play/pause, `c` continue.
-- **Media pack**: add private files (family photos, narration, the final mix) from the Files app. Each is stored
+- **Media pack**: add private files (family photos, narration, the final mix) from the Files app. The picker has no type filter: iPad Safari turned `accept="image/*,audio/*"` into a photo picker and greyed out `.m4a` files in Files. Each is stored
   under its name without the extension (`photo-1.jpg` → `photo-1`). Expected names: `master-mix` (the show soundtrack) and
   `music-box-loop` (pre-show music). The list shows sizes, a delete button and storage used.
   **Personal files never leave the device**: they live in the browser's IndexedDB on the iPad, are never uploaded,
