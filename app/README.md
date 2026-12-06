@@ -25,7 +25,7 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
   delay** slider with a **sync test** (beep + flash once a second: move the slider until they match), and
   music from `master-mix` in the media pack (silent clock when it's missing). **Play hides the controls** (the iPad
   mirrors to the projector, so the panel would be on the wall); tap the top-left corner to bring them back, or untick
-  *Hide these controls when the show plays*. It shows a pre-show starfield until Play. Keys: `4` Show, space
+  *Hide these controls when the show plays*. Play also goes **fullscreen** (hides the iPad clock, battery and address bar; option *Go fullscreen when the show plays*). Fullscreen ends when you leave Safari: press Play or **Fullscreen** again. It shows a pre-show starfield until Play. Keys: `4` Show, space
   play/pause, `c` continue.
 - **Media pack**: add private files (family photos, narration, the final mix) from the Files app. The picker has no type filter: iPad Safari turned `accept="image/*,audio/*"` into a photo picker and greyed out `.m4a` files in Files. Each is stored
   under its name without the extension (`photo-1.jpg` → `photo-1`). Expected names: `master-mix` (the show soundtrack) and

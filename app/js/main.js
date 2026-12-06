@@ -384,6 +384,8 @@ async function togglePlay() {
     if (!started) { timeline.reset(); clock.seek(0); started = true; }
     // The iPad mirrors to the projector: the panel would be on the wall (first test: on the right wall).
     if (autoHide()) toggleUI(false);
+    // Fullscreen hides the iPad's clock and battery on the wall; it needs this tap, so it goes before any await.
+    if (autoFull()) enterFullscreen();
     await clock.play();
   }
   updateShowUI(clock.showTime);
@@ -441,11 +443,13 @@ function setProjectedStar(on) {
   saveShowOption('projectedStar', !!on);
 }
 const autoHide = () => showOptions().autoHide !== false;
+const autoFull = () => showOptions().autoFull !== false;
 function loadShowOptions() {
   const o = showOptions();
   if (finale) finale.options.projectedStar = !!o.projectedStar;
   $('projStar').checked = !!o.projectedStar;
   $('autoHide').checked = o.autoHide !== false;
+  $('autoFull').checked = o.autoFull !== false;
 }
 
 let seeking = false;
@@ -464,6 +468,7 @@ $('continueBtn').addEventListener('click', continueHold);
 $('cutBtn').addEventListener('click', jumpToCut);
 $('projStar').addEventListener('change', (e) => { setProjectedStar(e.target.checked); });
 $('autoHide').addEventListener('change', (e) => { saveShowOption('autoHide', e.target.checked); });
+$('autoFull').addEventListener('change', (e) => { saveShowOption('autoFull', e.target.checked); });
 $('syncBtn').addEventListener('click', () => toggleSync());
 $('sceneSelect').addEventListener('change', (e) => { if (e.target.value !== '') jumpTo(Number(e.target.value)); e.target.value = ''; });
 $('seekBar').addEventListener('input', () => { seeking = true; });
@@ -618,10 +623,13 @@ document.getElementById('photoFile').addEventListener('change', (e) => {
 document.getElementById('photoOpacity').addEventListener('input', (e) => { bg.style.opacity = e.target.value; });
 document.getElementById('photoClear').addEventListener('click', () => { bg.hidden = true; bg.style.backgroundImage = ''; });
 
-document.getElementById('fullscreenBtn').addEventListener('click', () => {
+function enterFullscreen() {
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
   const el = document.documentElement;
-  (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el);
-});
+  // A refusal (home-screen app, no gesture, headless) just leaves the page as it is.
+  try { (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {}); } catch { /* ignore */ }
+}
+document.getElementById('fullscreenBtn').addEventListener('click', enterFullscreen);
 
 function toggleUI(force) {
   const show = force ?? panel.hidden;
