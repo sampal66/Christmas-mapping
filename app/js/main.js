@@ -6,7 +6,7 @@ import { Timeline, fmtTime } from './timeline.js';
 import { scenes, holds, preshow, cutTime } from './scenes/index.js';
 import { skyBase, SKY_ZONES } from './scenes/common.js';
 import * as media from './media.js';
-import { clipsFrame, preloadInOrder, CLIP_FILES } from './fx/clips.js';
+import { clipsFrame, preloadInOrder, CLIP_FILES, clipStats } from './fx/clips.js';
 import { aspectOf, setZoneAspect } from './fx/util.js';
 import { IdleMusic } from './idle-music.js';
 import { makeDraggable } from './drag.js';
@@ -453,7 +453,7 @@ function updateShowUI(st = 0) {
   const cur0 = started ? timeline.sceneAt(st) : null;
   const cut = cutTime(cur0);
   $('cutBtn').disabled = holding || cut === null || cut <= st;
-  if (uiTick % 30 === 0) $('perfLabel').textContent = `${Math.round(1000 / (perf.frameMs || 16.7))} fps · draw ${perf.drawMs.toFixed(1)} ms${clock.recoveries ? ` · music restarted ×${clock.recoveries}` : ''}`;
+  if (uiTick % 30 === 0) $('perfLabel').textContent = `${Math.round(1000 / (perf.frameMs || 16.7))} fps · draw ${perf.drawMs.toFixed(1)} ms${clipStats.gpu() === null ? '' : ` · clips ${clipStats.gpu() ? 'GPU' : 'CPU'}`}${clock.recoveries ? ` · music restarted ×${clock.recoveries}` : ''}`;
   $('continueBtn').classList.toggle('on', !!holding);
   $('timeLabel').textContent = started ? `${fmtTime(st)} / ${fmtTime(timeline.duration)}` : `pre-show · ${fmtTime(timeline.duration)}`;
   if (!seeking) $('seekBar').value = started ? String(st / timeline.duration) : '0';

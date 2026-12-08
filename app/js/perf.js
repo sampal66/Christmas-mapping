@@ -13,7 +13,9 @@
 //   fireworks  s10 fireworks: ≈ 1/3 fewer shells (every third non-willow shell; the willow crown stays).
 //   tree       every mega-tree (WP-17: it now runs in every scene but s09): ≈ half the lights (0.7× the rings), a
 //              little larger, same patterns.
-export const PERF = { portrait: false, toys: false, fireworks: false, tree: false };
+//   clips      character clips (WP-16b): each clip is re-keyed (video frame → transparent canvas) at 15 fps instead of
+//              30, i.e. animated "on twos" like classic cel animation. Halves the clip cost in the story scenes.
+export const PERF = { portrait: false, toys: false, fireworks: false, tree: false, clips: false };
 
 const KEY = 'xmas.perf';
 

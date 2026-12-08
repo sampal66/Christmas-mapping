@@ -26,7 +26,8 @@ Print this, or keep it open on a phone. Go top to bottom at every rehearsal and 
 - [ ] Open the app in a **Safari tab** (the home-screen icon can't go fullscreen).
 - [ ] Wi-Fi off, reload once: the app still loads (it is cached for offline use).
 - [ ] Media pack loaded (`master-mix` listed under *Media pack*).
-- [ ] If rehearsals showed a low frame rate: `?perf=portrait,toys,fireworks,tree` in the address (it is remembered).
+- [ ] If rehearsals showed a low frame rate: `?perf=portrait,toys,fireworks,tree` in the address (it is remembered);
+      still low in the story scenes: add `clips` (characters at 15 fps). The fps line should say `clips GPU`.
       Sky too bright on the wall: `?sky=night` (or `black`); `?sky=dark` is the default.
 
 ## 4 · Calibration (1 minute)
