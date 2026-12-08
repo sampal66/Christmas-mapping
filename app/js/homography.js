@@ -55,3 +55,16 @@ export function unitToStage(q, u, v) {
   const W = m[6] * u + m[7] * v + m[8];
   return [(m[0] * u + m[1] * v + m[2]) / W, (m[3] * u + m[4] * v + m[5]) / W];
 }
+
+/** stageToUnit for many points into one quad: the inverse is solved once. Returns null for a point on the far side
+ *  of the quad's horizon (it would fold back into the zone mirrored). */
+export function stageToUnitMap(q) {
+  const inv = invert3(squareToQuad(q));
+  const cx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, cy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
+  const side = Math.sign(inv[6] * cx + inv[7] * cy + inv[8]) || 1;
+  return (x, y) => {
+    const W = inv[6] * x + inv[7] * y + inv[8];
+    if (W * side <= 1e-9) return null;
+    return [(inv[0] * x + inv[1] * y + inv[2]) / W, (inv[3] * x + inv[4] * y + inv[5]) / W];
+  };
+}

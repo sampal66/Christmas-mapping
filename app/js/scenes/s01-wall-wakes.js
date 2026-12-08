@@ -1,10 +1,13 @@
 // s01 · La pared despierta (1:00). The mapping "wow": light lines trace the wall, the sideboard top, both boxes
 // and the tree; footlights warm up; snow begins and spills round the corner (TREATMENT §04).
 import { cueSheet, beatGrid, megaTree, boxFaces, wrapSweep, edgeTrace, edgeRunners, snowfall, footlights, sparkleBurst, projectedStar, twinkleStars, boxOpen, easeInOutSine,
-  cloudScatter, cloudSnowflake, cloudStar, formation, renderCloud, sweepColors, clamp } from '../fx/index.js';
+  cloudScatter, cloudSnowflake, cloudStar, formation, renderCloud, sweepColors, additive, clamp } from '../fx/index.js';
 import { BEATMAPS } from './beatmaps.js';
 import { skyBase, outlineOf, from, beatClock, boxFace, BOX_ZONES } from './common.js';
 import { curtains, curtainOpen } from '../fx/curtains.js';
+import { stripFrostWindow, pixelAspect } from '../fx/strip.js';
+import { roomOf, snowSettle } from '../fx/spills.js';
+import { rgba } from '../palette.js';
 
 const cues = [
   { t: 2, name: 'trace' },
@@ -65,6 +68,11 @@ export default {
         // comets of light round the wall's edge once it is traced (two per lap, they surge on the beat)
         edgeRunners(ctx, w, h, bt, { path: outlineOf(env, 0.012), count: 3, speed: 0.045, tail: 0.07, size: 22, color: 'gold', alpha: A * B.steps(local, C.at('trace') + 6, 4) * settle });
         snowfall(ctx, w, h, soft, { density: 0.9 * snow, alpha: A });
+        // WP-23: the first snow settles on the box tops and along the floor line
+        {
+          const R = roomOf(env, w, h);
+          if (R) snowSettle(ctx, R, local, { depth: clamp((local - C.at('snow') - 1.5) / 14) ** 0.7, alpha: A });
+        }
         {
           // the drone swarm: rises (from 21 s), snowflake on the snow swell, star on the second swell, then falls as snow
           const rise = clamp((local - (C.at('snow') - 4)) / 1.5);
@@ -80,8 +88,9 @@ export default {
         break;
       case 'rightStrip':
         skyBase(zoneId, ctx, w, h, soft);
-        // the corner line where the two walls meet
-        edgeTrace(ctx, w, h, bt, { path: [[0.06, 0], [0.06, 1]], closed: false, progress: trace(4, 5), color: 'ice', alpha: A * settle * (0.85 + 0.15 * bar) });
+        // WP-23 (REVIEW-2026-12-08 B6): a frosted window: snow and the moon outside, frost drawing itself on "trace"
+        stripFrostWindow(ctx, w, h, soft, { alpha: A, show: easeInOutSine(clamp((local - 0.8) / 3)), frostK: trace(3, 10),
+          k: pixelAspect(env, w, h) });
         snowfall(ctx, w, h, soft, { density: 0.7 * B.steps(local, C.at('snow') + 3, 12), alpha: A, layers: 2 });
         break;
       case 'backdrop': {
@@ -104,6 +113,15 @@ export default {
         const f = boxFace(zoneId);
         const i = (f.top ? 2 : 0) + (f.face === 'front' ? 1 : 0);
         const col = f.top ? 'cranberry' : 'plum';
+        // WP-23: the boxes breathe awake one after the other (bottom box, then top): a slow inner glow, like a
+        // sleepy creature, before their outlines draw
+        {
+          const t0 = f.top ? 6.5 : 3, wake = easeInOutSine(clamp((local - t0) / 3));
+          const breath = 0.5 - 0.5 * Math.cos(Math.max(0, local - t0) * Math.PI * 2 / 4.8);
+          const g = ctx.createRadialGradient(w * 0.5, h * 0.55, 0, w * 0.5, h * 0.55, Math.max(w, h) * 0.75);
+          g.addColorStop(0, rgba(col, 0.9)); g.addColorStop(1, rgba(col, 0));
+          additive(ctx, A * wake * (0.12 + 0.3 * breath) * (f.face === 'side' ? 0.75 : 1), () => { ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); });
+        }
         edgeTrace(ctx, w, h, bt, { progress: trace(5 + i * 0.9, 5), color: col, alpha: A * (f.face === 'side' ? 0.8 : 1) });
         edgeRunners(ctx, w, h, bt, { count: 1, speed: 0.25, tail: 0.18, color: 'snow', alpha: A * B.steps(local, C.at('trace') + 12 + i, 4) });
         // 2026-12-06 (owner: the opening felt static): once traced, the boxes pulse on the beat and light sweeps
