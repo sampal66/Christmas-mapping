@@ -25,7 +25,7 @@ async function renderScene({ sceneId, fps }) {
   const scene = sceneId === preshow.id ? { ...preshow, start: 0 } : scenes.find((s) => s.id === sceneId);
   const zones = defaultLayout().zones;
   const byId = Object.fromEntries(zones.map((z) => [z.id, z]));
-  const env = (z) => ({ zone: z, from(id, u, v) { const o = byId[id]; if (!o) return null; const [x, y] = unitToStage(o.quad, u, v); return stageToUnit(z.quad, x, y); } });
+  const env = (z) => ({ zone: z, stageOf(id, u, v) { const o = byId[id]; return o ? unitToStage(o.quad, u, v) : null; }, from(id, u, v) { const o = byId[id]; if (!o) return null; const [x, y] = unitToStage(o.quad, u, v); return stageToUnit(z.quad, x, y); } });
   const S = 48;
   const small = document.createElement('canvas'); small.width = S; small.height = S;
   const sctx = small.getContext('2d', { willReadFrequently: true });

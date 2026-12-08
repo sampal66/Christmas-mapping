@@ -113,6 +113,8 @@ const setGroupPoint = (g, i, x, y) => { for (const [z, c] of g.pts[i]) z.quad[c]
 function sceneEnv(z) {
   return {
     zone: z,
+    // a zone point in stage px (the one shared frame: the cast's true size is set here, stageLayout)
+    stageOf(id, u, v) { const o = zoneById(id); return o && !o.hidden ? unitToStage(o.quad, u, v) : null; },
     from(id, u, v) {
       const o = zoneById(id);
       if (!o || o.hidden) return null;
