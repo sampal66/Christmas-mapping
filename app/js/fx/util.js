@@ -30,7 +30,7 @@ export function loopWave(t, period, cycles = 1, phase = 0) {
 // Soft round glow sprites, cached per colour. Drawing a pre-rendered sprite is far cheaper than a
 // gradient per particle, which keeps hundreds of particles inside the iPad's frame budget.
 const spriteCache = new Map();
-const makeCanvas = (w, h) => {
+export const makeCanvas = (w, h) => {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
   const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
 };

@@ -6,11 +6,14 @@
 // Flash rule (owner override 2026-12-06, DESIGN_SYSTEM §06): full-brightness hits and blackouts are allowed here;
 // still at most 3 flashes per second.
 import { cueSheet, beatGrid, megaTree, ornamentPops, starHalo, projectedStar, additive, easeInOutSine, boxFaces,
-  wrapSweep, sparkleBurst, clamp, rand } from '../fx/index.js';
+  wrapSweep, sparkleBurst, edgeTrace, clamp, rand } from '../fx/index.js';
 import { SHOW_HUES, mix, rgba } from '../palette.js';
 import { BEATMAPS } from './beatmaps.js';
+import { PERF } from '../perf.js';
 import { skyBase, from, beatClock, boxFace, BOX_ZONES } from './common.js';
-import { stripSparkleDrift, pixelAspect } from '../fx/strip.js';
+import { stripFairyCurtain, pixelAspect } from '../fx/strip.js';
+import { roomOf, treeCone, dripSparks, jumpPlan, jumpsLanded, lightJumps, baubles, ribbonShots, ribbonWrap, doveFlock,
+  flakeRings } from '../fx/spills.js';
 
 const cues = [
   { t: 0, name: 'build' },
@@ -56,6 +59,37 @@ const hit = (local, t0, len = 0.9) => (local < t0 || local > t0 + len ? 0 : (1 -
 const blackout = (local) => (local < CU || local >= G ? 1 : 1 - 0.92 * clamp((local - CU) / 0.35));
 const rushQ = (local) => clamp((local - (G - RUSH)) / RUSH);
 const BOX_COLORS = { box1: ['plum', 'rose'], box2: ['cranberry', 'gold'] };
+// WP-23 (REVIEW-2026-12-08 B1): the tree throws its magic into the room on the song's arc.
+const BAR_LEN = B.perBar * B.beatLen;
+const JUMPS = jumpPlan(B, 4, D, 2);                 // build: lights hop from the tree onto the box edges
+const FLAKES = [0, 4, 8, 12].map((n) => G + n * BAR_LEN);   // star-glow: a ring of snowflakes every 4 bars
+const WRAP_AT = D + 0.45;                            // the ribbons reach the boxes
+/** The spills shared by every zone that shows the room (wall, side wall, tree): one set of objects in stage px. */
+function spills(ctx, R, T, local, A, { dark, rq, pulse, star, front = false, wall = false }) {
+  if (!R || !T) return;
+  const lit = A * Math.max(dark, 0.2 + 0.8 * rq);
+  if (wall) {
+    dripSparks(ctx, R, T, local, { to: D, keep: (tb) => 0.25 + 0.75 * C.prog(tb, 'build', 'drop'), alpha: A * 0.9 });
+    lightJumps(ctx, R, T, local, JUMPS, { alpha: A });
+    ribbonShots(ctx, R, T, local, { t0: D, colors: ['gold', 'rose'], alpha: A });
+  }
+  baubles(ctx, R, T, local, { out: D, home: G, B, spin: B.warp(local) - B.warp(D), twinkle: pulse, alpha: lit, front });
+  doveFlock(ctx, R, T, local, { t0: S, leave: G - RUSH, gone: G, star, alpha: lit });
+  if (!front) flakeRings(ctx, R, local, { at: star, times: FLAKES, alpha: A });
+}
+/** The drop's room wash: a soft fill in the running look's colour (changes with the look: ≤ 1 per bar).
+ *  washColor → (alpha) => css colour, or null when there is no wash. */
+const washAlpha = (A, bar) => A * 0.1 * (0.85 + 0.15 * bar);
+function washColor(L, A, bar, local) {
+  if (!L || local >= CU || A <= 0) return null;
+  const c0 = L.look.colors[0];
+  return (a) => (L.first ? rgba(c0, a) : mix(L.prev.colors[0], c0, L.x, a));
+}
+function wash(ctx, w, h, L, A, bar, local) {
+  const wc = washColor(L, A, bar, local);
+  if (!wc) return;
+  additive(ctx, washAlpha(A, bar), () => { ctx.fillStyle = wc(1); ctx.fillRect(0, 0, w, h); });
+}
 
 export default {
   id: 's02-tree-alive',
@@ -74,6 +108,8 @@ export default {
     const dark = blackout(local), rq = rushQ(local);
     const hitD = hit(local, D, 1.1), hitG = hit(local, G, 1.4);
     const change = L && !L.first ? hit(local, L.t0, 0.7) : 0;     // each look change lands on a downbeat
+    const room = roomOf(env, w, h), T = room && treeCone(room);
+    const star = room && room.at('star', 0.5, 0.5);
     if (zoneId === 'tree') {
       const lt = bt - (t - local);
       const spin = lt * (local < D ? 0.3 : local < S ? 0.7 : 0.9);
@@ -110,16 +146,25 @@ export default {
       }
       megaTree(ctx, w, h, lt, { layers, spin, alpha: A, mask: env?.zone?.mask, gain: 0.35, size: 1.1 });
       if (L) ornamentPops(ctx, w, h, local, { grid: B, from: D, every: 2, perBeat: 1, alpha: 0.7 * A * drop });
+      // baubles in front of the cone, and the doves lifting off the tip (the wall draws the rest: the tree hides it)
+      spills(ctx, room, T, local, A, { dark, rq, pulse, star, front: true });
     } else if (zoneId === 'star') {
+      // the star "inhales" over the 2 beats before the drop (shrinks, dims), then breathes out with the hit
+      const inh = local < D ? clamp((local - (D - 2 * B.beatLen)) / (2 * B.beatLen)) ** 2 : 0;
       const before = local < G ? (0.4 + 0.2 * drop) * dark : 0;
-      projectedStar(ctx, w, h, bt, { alpha: A * Math.min(1, Math.max(0.15, before + 0.8 * rq + glow)) * (0.85 + 0.15 * pulse), spin: 1 + 3 * rq });
+      projectedStar(ctx, w, h, bt, { alpha: A * Math.min(1, Math.max(0.15, before + 0.8 * rq + glow + 0.5 * hitD)) * (0.85 + 0.15 * pulse) * (1 - 0.4 * inh),
+        spin: 1 + 3 * rq, size: 0.36 * (1 - 0.3 * inh + 0.25 * hitD) });
       starHalo(ctx, w, h, t, { intensity: A * Math.max(glow * (0.75 + 0.25 * bar), 0.6 * rq, hitG), pulse: 0, size: 0.5 + 0.3 * hitG });
       sparkleBurst(ctx, w, h, local, { t0: G, x: 0.5, y: 0.5, count: 60, colors: ['gold', 'candle', 'snow'], spread: 0.6, duration: 2.2, alpha: A });
     } else if (zoneId === 'rightStrip') {
       skyBase(zoneId, ctx, w, h, soft);
       const col = L ? L.look.colors[0] : 'gold';
-      stripSparkleDrift(ctx, w, h, bt, { alpha: A * (0.45 + 0.4 * drop * dark + 0.25 * glow) * (0.9 + 0.1 * bar),
-        colors: glow > 0.5 ? ['gold', 'candle', 'snow'] : L ? [col, 'snow', 'gold'] : ['gold', 'snow', 'ice'], k: pixelAspect(env, w, h) });
+      wash(ctx, w, h, L, A, bar, local);
+      // the fairy-light curtain chases the beat in the tree's colours (WP-23, B6); the doves fly through it
+      const { n: bn, phase: bp } = B.at(local);
+      stripFairyCurtain(ctx, w, h, bt, bn + bp, { alpha: A, level: (0.35 + 0.4 * build + 0.4 * drop * dark + 0.3 * glow) * (0.9 + 0.1 * bar),
+        colors: glow > 0.5 ? ['gold', 'candle', 'snow'] : L ? L.look.colors.slice(0, 3) : ['gold', 'snow', 'ice'], strands: PERF.spills ? 4 : 6, k: pixelAspect(env, w, h) });
+      spills(ctx, room, T, local, A, { dark, rq, pulse, star });
       roomHit(ctx, w, h, A, hitD, hitG, change, col);
     } else if (zoneId === 'wall') {
       skyBase(zoneId, ctx, w, h, soft);
@@ -133,8 +178,11 @@ export default {
       const R = Math.min(w, h) * (0.55 + 0.25 * drop * dark);
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
       g.addColorStop(0, mix(ca, cb, k2, 0.9));
-      g.addColorStop(1, mix(ca, cb, k2, 0));
-      additive(ctx, A * (0.12 + 0.12 * build + 0.2 * drop * dark + 0.15 * glow) * (0.7 + 0.3 * bar), () => { ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2); });
+      const ka = A * (0.12 + 0.12 * build + 0.2 * drop * dark + 0.15 * glow) * (0.7 + 0.3 * bar);
+      // the drop's room wash rides on the same fill (its outer colour), so the wall pays for one full-size fill, not two
+      const wc = washColor(L, A, bar, local);
+      g.addColorStop(1, wc ? wc(Math.min(1, washAlpha(A, bar) / Math.max(ka, 1e-3))) : mix(ca, cb, k2, 0));
+      additive(ctx, ka, () => { ctx.fillStyle = g; if (wc) ctx.fillRect(0, 0, w, h); else ctx.fillRect(cx - R, cy - R, R * 2, R * 2); });
       // a ripple across the wall from the tree on the drop and on every look change
       ripple(ctx, w, h, cx, cy, local - D, 'gold', A * 1.2);
       if (L && !L.first) ripple(ctx, w, h, cx, cy, L.age, L.look.colors[0], A);
@@ -143,6 +191,7 @@ export default {
       if (rq > 0 && rq < 1) rush(ctx, w, h, sx * w, sy * h, rq, A);
       sparkleBurst(ctx, w, h, local, { t0: G, x: sx, y: sy, count: 90, colors: ['gold', 'candle', 'snow'], spread: 0.55, gravity: 0.2, duration: 2.6, alpha: A });
       ripple(ctx, w, h, sx * w, sy * h, local - G, 'gold', A * 1.4);
+      spills(ctx, room, T, local, A, { dark, rq, pulse, star, wall: true });
       roomHit(ctx, w, h, A, hitD, hitG, change * 0.5, L ? L.look.colors[0] : 'gold', [sx * w, sy * h]);
     } else {
       const fc = boxFace(zoneId);
@@ -159,6 +208,14 @@ export default {
         const age = ((local - D) % per) / per;
         wrapSweep(ctx, w, h, local, { p: fc.top ? -0.3 + age * 2.6 : 2.3 - age * 2.6, face: fc.face, color: fc.top ? 'snow' : 'gold', alpha: A * 0.8 });
       }
+      // build: each light that hops over from the tree leaves the box's edges glowing a little more
+      if (local < D + 1.5) {
+        const lv = jumpsLanded(JUMPS, fc.box, local) * (1 - drop);
+        if (lv > 0) edgeTrace(ctx, w, h, bt, { progress: 1, color: 'gold', alpha: A * 0.8 * lv * (fc.face === 'side' ? 0.75 : 1) });
+      }
+      // the drop's ribbon of light lands and wraps the box, then glows on in the look's colour
+      ribbonWrap(ctx, w, h, (local - WRAP_AT) / 0.6, { color: glow > 0 ? 'gold' : cols[0], side: fc.face === 'side',
+        level: (local < CU ? 0.55 : glow > 0 ? 0.45 : 0.06) * (0.8 + 0.2 * bar), shimmer: (local - WRAP_AT) / BAR_LEN, alpha: A });
       if (rq > 0 && rq < 1) {
         // bottom box first, then the top box: light climbs the tower towards the star
         const q = clamp(rq * 2 - (fc.top ? 1 : 0)), yy = h * (1.2 - 1.5 * q);

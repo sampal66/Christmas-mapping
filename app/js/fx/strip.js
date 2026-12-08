@@ -3,7 +3,7 @@
 // base. The strip canvas is tall and narrow with non-square pixels, so shapes are drawn through `squash` (x scaled by
 // the zone's pixel aspect) to keep their proportions.
 import { rgba, mix } from '../palette.js';
-import { TAU, rand, clamp, easeInOutSine, glowSprite, dot, additive, zoneAspect, setZoneAspect } from './util.js';
+import { TAU, rand, clamp, easeInOutSine, glowSprite, dot, additive, zoneAspect, setZoneAspect, makeCanvas } from './util.js';
 import { drawToy, TOY_NAMES } from './toys.js';
 import { aurora } from './cosmos.js';
 
@@ -164,4 +164,149 @@ export function stripStarPath(ctx, w, h, t, { alpha = 1, fill = 1, k = 1 } = {})
 /** s08: a slow aurora curtain filling the strip. */
 export function stripAurora(ctx, w, h, t, { alpha = 1 } = {}) {
   aurora(ctx, w, h, t * 0.5, { alpha, colors: ['pine', 'ice', 'plum'], top: 0.04, height: 0.62, area: [0, 1] });
+}
+
+/**
+ * s02 (WP-23): a fairy-light curtain: strands hanging from a swag along the top, bulbs chasing down them on the beat
+ * in the tree's colours. `beats` = beats elapsed (beat-grid count + phase); `level` 0..1 brightness.
+ */
+export function stripFairyCurtain(ctx, w, h, t, beats, { alpha = 1, level = 1, colors = ['gold', 'snow', 'ice'], strands = 6, k = 1 } = {}) {
+  if (alpha <= 0) return;
+  const sprite = colors.map((c) => glowSprite(c, 0.35));
+  const r = Math.min(h * 0.0085, (w / strands) * 0.3 / k);
+  additive(ctx, alpha, () => {
+    for (let j = 0; j < strands; j++) {
+      const u0 = (j + 0.5) / strands, len = 0.62 + 0.3 * rand(j + 0.4), m = Math.round(len * 22);
+      const sw = 0.012 * Math.sin(t * 0.7 + j * 1.9);
+      // a faint wire so the strands read as hanging lights, not loose dots
+      ctx.globalAlpha = alpha * 0.08 * level;
+      ctx.strokeStyle = rgba('candle', 1); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(u0 * w, 0.03 * h); ctx.lineTo((u0 + sw) * w, (0.03 + len) * h); ctx.stroke();
+      for (let i = 0; i < m; i++) {
+        const v = 0.04 + (i / m) * len, u = u0 + sw * (i / m);
+        // a wave of light runs down every strand, one per two beats, each strand a little behind the last
+        const ph = ((beats * 0.5 - i / 7 - j * 0.13) % 1 + 1) % 1;
+        const chase = Math.max(0, Math.cos(ph * TAU)) ** 4;
+        ctx.globalAlpha = alpha * level * (0.22 + 0.78 * chase) * (0.85 + 0.15 * Math.sin(t * 3 + i * 2.1 + j));
+        dot(ctx, sprite[(i + j) % sprite.length], u * w, v * h, r * (1 + 0.5 * chase));
+      }
+    }
+    // the swag the strands hang from
+    ctx.globalAlpha = alpha * level * 0.5;
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24, v = 0.02 + 0.018 * Math.abs(Math.sin(u * Math.PI * strands));
+      dot(ctx, sprite[i % sprite.length], u * w, v * h, r * 0.8);
+    }
+  });
+}
+
+// Frost ferns: branches growing in from each corner of the window, built once in window units (width 1, height WIN_H);
+// each segment carries the growth time `s` (0..1) at which it is fully drawn.
+const WIN_H = 1.45;
+let frostSegs = null;
+function frost() {
+  if (frostSegs) return frostSegs;
+  frostSegs = [];
+  let seed = 1;
+  const grow = (x, y, a, len, depth, s0, s1) => {
+    const n = 4, step = len / n;
+    let px = x, py = y;
+    for (let i = 0; i < n; i++) {
+      const nx = px + Math.cos(a) * step, ny = py + Math.sin(a) * step;
+      const sa = s0 + (s1 - s0) * (i / n), sb = s0 + (s1 - s0) * ((i + 1) / n);
+      frostSegs.push([px, py, nx, ny, sa, sb, depth]);
+      if (depth < 3) for (const sgn of [-1, 1]) grow(nx, ny, a + sgn * (0.9 + 0.3 * rand(seed++)), len * (0.42 - 0.08 * i * 0.25), depth + 1, sb, Math.min(1, sb + (s1 - s0) * 0.6));
+      px = nx; py = ny;
+      a += 0.15 * (rand(seed++) - 0.5);
+    }
+  };
+  const corners = [[0, 0, 0.75], [1, 0, Math.PI - 0.75], [1, WIN_H, Math.PI + 0.75], [0, WIN_H, -0.75]];
+  for (const [x, y, a] of corners) for (const d of [-0.35, 0.35]) grow(x, y, a + d, 0.42, 1, 0, 0.6);
+  return frostSegs;
+}
+/** Window geometry in a strip canvas (true units: the window is `ww` height-px wide). */
+function windowBox(w, h, k) {
+  const ww = Math.min((w * 0.74) / k, (h * 0.58) / WIN_H);
+  const x0 = w / 2 - (ww * k) / 2, y0 = h * 0.2;
+  return { ww, X: (u) => x0 + u * ww * k, Y: (v) => y0 + v * ww };
+}
+// The glass (sky, moon, frost, frame) only changes while the frost grows, so it is painted once per frost step into
+// an offscreen canvas and stamped each frame; only the falling snow is drawn live (WP-23 render cost).
+let glassCache = null;
+function glass(w, h, k, frostK) {
+  const fk = Math.round(clamp(frostK) * 40) / 40;
+  const key = `${w}x${h}|${k.toFixed(3)}|${fk}|${zoneAspect().toFixed(3)}`;
+  if (glassCache?.key === key) return glassCache.c;
+  const c = glassCache?.c?.width === w && glassCache.c.height === h ? glassCache.c : makeCanvas(w, h);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+  const { ww, X, Y } = windowBox(w, h, k), wh = ww * WIN_H, rr = ww * 0.06;
+  const pane = () => { ctx.beginPath(); ctx.roundRect(X(0), Y(0), ww * k, wh, [rr * k * 3, rr * k * 3, rr, rr]); };
+  ctx.save();
+  pane(); ctx.clip();
+  const g = ctx.createLinearGradient(0, Y(0), 0, Y(WIN_H));
+  g.addColorStop(0, rgba('dusk', 0.9)); g.addColorStop(1, rgba('plum', 0.18));
+  ctx.fillStyle = g; ctx.fillRect(X(0), Y(0), ww * k, wh);
+  additive(ctx, 1, () => {
+    // the moon behind the glass
+    const mx = X(0.66), my = Y(0.32), mr = ww * 0.15;
+    ctx.globalAlpha = 0.7; dot(ctx, glowSprite('sepia', 0.25), mx, my, mr * 2.8);
+    squash(ctx, mx, my, k, () => {
+      const mg = ctx.createRadialGradient(-mr * 0.3, -mr * 0.3, 0, 0, 0, mr);
+      mg.addColorStop(0, rgba('snow', 1)); mg.addColorStop(1, rgba('sepia', 0.85));
+      ctx.globalAlpha = 1; ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(0, 0, mr, 0, TAU); ctx.fill();
+    });
+    // frost creeping in from the corners: a soft haze and the ferns themselves (one stroke per branch depth)
+    if (fk > 0) {
+      for (const [cu, cv] of [[0, 0], [1, 0], [1, WIN_H], [0, WIN_H]]) {
+        ctx.globalAlpha = 0.35 * fk; dot(ctx, glowSprite('ice', 0.05), X(cu), Y(cv), ww * 0.55 * fk);
+      }
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = rgba('snow', 0.85);
+      for (let d = 1; d <= 3; d++) {
+        ctx.beginPath();
+        for (const [xa, ya, xb, yb, sa, sb, dd] of frost()) {
+          if (dd !== d || fk <= sa) continue;
+          const f = clamp((fk - sa) / Math.max(1e-3, sb - sa));
+          ctx.moveTo(X(xa), Y(ya)); ctx.lineTo(X(xa + (xb - xa) * f), Y(ya + (yb - ya) * f));
+        }
+        ctx.globalAlpha = 0.75 - 0.15 * d;
+        ctx.lineWidth = Math.max(1, ww * (0.016 - 0.004 * d));
+        ctx.stroke();
+      }
+    }
+  });
+  ctx.restore();
+  // the frame: warm light round the glass, the cross bars and the sill
+  additive(ctx, 1, () => {
+    ctx.strokeStyle = rgba('candle', 0.3); ctx.lineWidth = ww * 0.09; pane(); ctx.stroke();
+    ctx.strokeStyle = rgba('candle', 0.95); ctx.lineWidth = ww * 0.028; pane(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(0.5), Y(0)); ctx.lineTo(X(0.5), Y(WIN_H)); ctx.moveTo(X(0), Y(0.62)); ctx.lineTo(X(1), Y(0.62));
+    ctx.lineWidth = ww * 0.022; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(-0.08), Y(WIN_H) + ww * 0.04); ctx.lineTo(X(1.08), Y(WIN_H) + ww * 0.04);
+    ctx.strokeStyle = rgba('candle', 0.8); ctx.lineWidth = ww * 0.035; ctx.stroke();
+  });
+  glassCache = { key, c };
+  return c;
+}
+/**
+ * s01 (WP-23): a frosted window on the side wall: night sky, the moon, snow falling outside; frost draws itself
+ * across the glass as `frostK` goes 0 → 1. `show` 0..1 fades the whole window in.
+ */
+export function stripFrostWindow(ctx, w, h, t, { alpha = 1, show = 1, frostK = 0, snow = 1, k = 1 } = {}) {
+  const a = alpha * show;
+  if (a <= 0) return;
+  const img = glass(w, h, k, frostK);
+  const { ww, X, Y } = windowBox(w, h, k);
+  additive(ctx, a, () => {
+    ctx.drawImage(img, 0, 0);
+    // snow falling outside, kept inside the glass
+    const fl = glowSprite('snow', 0.4);
+    for (let i = 0; i < 46; i++) {
+      const sp = 0.05 + 0.07 * rand(i + 0.2);
+      const v = 0.03 + ((rand(i + 0.1) + t * sp) % 1) * (WIN_H - 0.06), u = 0.04 + 0.92 * ((rand(i + 0.3) + 0.03 * Math.sin(t * 0.8 + i) + 1) % 1);
+      ctx.globalAlpha = a * snow * (0.4 + 0.5 * rand(i + 0.5));
+      dot(ctx, fl, X(u), Y(v), ww * (0.012 + 0.012 * rand(i + 0.6)));
+    }
+  });
 }

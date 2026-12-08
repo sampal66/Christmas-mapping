@@ -15,7 +15,9 @@
 //              little larger, same patterns.
 //   clips      character clips (WP-16b): each clip is re-keyed (video frame → transparent canvas) at 15 fps instead of
 //              30, i.e. animated "on twos" like classic cel animation. Halves the clip cost in the story scenes.
-export const PERF = { portrait: false, toys: false, fireworks: false, tree: false, clips: false };
+//   spills     s02 objects leaving the tree (WP-23): no bauble halos, dove trails or spark tails, one snowflake ring
+//              instead of four, 4 curtain strands instead of 6. Same moments, lighter glow.
+export const PERF = { portrait: false, toys: false, fireworks: false, tree: false, clips: false, spills: false };
 
 const KEY = 'xmas.perf';
 
