@@ -3,11 +3,12 @@
 // A warm ripple from the lit star, footlights burst, a sparkle trail where the sleigh will fly, soft fireworks,
 // then the stars gather into the family portrait (a star-swarm portrait from one family photo: family-portrait.js) and
 // "¡Feliz Navidad!". Fades to the starfield (TREATMENT §04).
-import { cueSheet, beatGrid, megaTree, firework3d, sparkleBurst, footlights, boxFaces, towerGlow, cottageFace, wrapSweep, snowfall,
+import { cueSheet, beatGrid, megaTree, firework3d, groundMine, waterfall, smokeHaze, sparkleBurst, footlights, boxFaces, towerGlow, cottageFace, wrapSweep, snowfall,
   starHalo, projectedStar, loadFonts, portraitSwarm,
   cloudScatter, cloudSphere, cloudText, formation, renderCloud, sweepColors,
   glowSprite, dot, additive, glowStroke, easeInOutSine, clamp, rand, sparkFountain } from '../fx/index.js';
-import { SHOW_HUES } from '../palette.js';
+import { SHOW_HUES, rgb, rgba } from '../palette.js';
+import { roomOf, snowSettle } from '../fx/spills.js';
 import { BEATMAPS } from './beatmaps.js';
 import { FAMILY_PORTRAIT } from './family-portrait.js';
 import { drawClip, preloadClips } from '../fx/clips.js';
@@ -40,6 +41,7 @@ const duration = 116;
 // SHELLS (below) is the timetable tools/master-mix.js places the firework sounds from, so sound and picture can't drift.
 const RISE = 1.0;
 const FIREWORKS = [];
+const MINES = [];
 {
   const f0 = B.at(C.at('fireworks')).n + 2, fEnd = B.at(C.at('wave') - 2).n;
   const span = fEnd - f0;
@@ -65,6 +67,9 @@ const FIREWORKS = [];
   let i = 0;
   for (let n = f0; n < fEnd - 2 * B.perBar; n++) {
     const k = (n - f0) / span, down = (n % B.perBar) === 0, beat = n % B.perBar;
+    // WP-25: ground mines on every other downbeat once the pairs start, from the tree base and the bottom box in turn
+    // (each lands with a shell's burst, so the mixed burst sound carries it)
+    if (k >= 0.25 && down && Math.round((n - f0) / B.perBar) % 2 === 0) MINES.push({ t0: B.time(n), at: MINES.length % 2 ? 'box2' : 'tree', seed: 40 + MINES.length * 9, color: ['gold', 'candle', 'ice'][MINES.length % 3] });
     if (k < 0.25) { if (n % 2 === 0) shell(n, i++, { radius: (down ? 0.2 : 0.14) + rand(i) * 0.06, type: ['peony', 'chrysanthemum', 'double'][i % 3] }); }
     else if (k < 0.5) {                                                  // pairs
       if (down) { shell(n, i++, { left: true, radius: 0.18 }); shell(n, i++, { left: false, radius: 0.24 }); }
@@ -84,17 +89,85 @@ const FIREWORKS = [];
   const crown = fEnd - 2 * B.perBar;
   [0.08, 0.58, 0.7, 0.82, 0.94].forEach((x, j) => shell(crown, i++, { x, y: 0.14 + (j % 2) * 0.06, type: 'willow', radius: 0.26, count: 90, color: 'gold', color2: 'candle' }));
   FIREWORKS.slice(-5).forEach((f) => { f.crown = true; });
+  MINES.push({ t0: B.time(crown), at: 'tree', seed: 7, color: 'gold', n: 9 }, { t0: B.time(crown), at: 'box2', seed: 8, color: 'gold', n: 9 });
+}
+// WP-25 (REVIEW-2026-12-08 B5): real shell variety. Every shell keeps its slot, size and sound family (SHELLS.type:
+// the mix adds a crackle or willow tail by it), so the mixed sounds still land; only the look changes. Crackle shells
+// → palm / chrysanthemum / kamuro / glitter; willow-sound shells → horsetail / willow / kamuro; the rest → dahlia /
+// pistil / peony / crossette and the star and snowflake pattern shells (right half only, so they are seen whole).
+// The crown becomes a kamuro: the dense golden rain of a real finale. The heart stays.
+{
+  const QUIET = ['dahlia', 'pistil', 'peony', 'dahlia', 'pistil', 'crossette'];
+  FIREWORKS.forEach((f, i) => {
+    f.snd = f.type;
+    let look = f.type;
+    if (f.crown) look = 'kamuro';
+    else if (f.type === 'peony' || f.type === 'double' || f.type === 'crossette') {
+      look = f.x > 0.55 && i % 9 === 3 ? 'star' : f.x > 0.55 && i % 9 === 7 ? 'snowflake' : QUIET[i % QUIET.length];
+    } else if (f.type === 'chrysanthemum') look = i % 2 ? 'palm' : 'chrysanthemum';
+    else if (f.type === 'glitter') look = i % 2 ? 'kamuro' : 'glitter';
+    else if (f.type === 'willow') look = ['horsetail', 'willow', 'kamuro'][i % 3];
+    f.type = look;
+    if (look === 'palm' || look === 'kamuro') Object.assign(f, { color: 'gold', color2: 'candle' });
+    else if (look === 'horsetail') Object.assign(f, { color: i % 2 ? 'gold' : 'snow', color2: 'candle' });
+    else if (look === 'dahlia') f.color2 = SHOW_HUES[(SHOW_HUES.indexOf(f.color) + 3) % SHOW_HUES.length];
+    else if (look === 'pistil') f.color2 = f.color === 'gold' ? 'rose' : 'gold';
+    else if (look === 'star') Object.assign(f, { color: 'gold', color2: 'candle', count: 100 });
+    else if (look === 'snowflake') Object.assign(f, { color: 'ice', color2: 'snow', count: 96 });
+    if (f.crown) f.count = 130;
+  });
 }
 // PERF.fireworks valve (WP-13a, off by default): every third non-willow shell can be skipped; the willow canopies, the
 // heart and the crown stay, so the display still builds.
-FIREWORKS.forEach((f, i) => { f.lite = f.type !== 'willow' && f.type !== 'heart' && i % 3 === 2; });
+FIREWORKS.forEach((f, i) => { f.lite = f.snd !== 'willow' && f.snd !== 'heart' && i % 3 === 2; });
 /** WP-17b: the shell timetable in scene seconds (launch, burst = launch + rise), for the firework sounds. */
-export const SHELLS = FIREWORKS.map((f) => ({ launch: f.t0, burst: f.t0 + f.rise, type: f.type, size: f.radius, x: f.x, crown: !!f.crown, lite: f.lite }));
+export const SHELLS = FIREWORKS.map((f) => ({ launch: f.t0, burst: f.t0 + f.rise, type: f.snd, size: f.radius, x: f.x, crown: !!f.crown, lite: f.lite }));
 // Gold spark fountains on the floor line (between the tree and the tower, and at the far left) under the volleys.
 const FOUNTAINS = (() => {
   const a = C.at('fireworks'), z = C.at('wave') - 2, k = (q) => B.quantize(a + (z - a) * q);
   return [{ x: 0.52, t0: k(0.3), t1: z, seed: 3 }, { x: 0.6, t0: k(0.3), t1: z, seed: 7 }, { x: 0.06, t0: k(0.65), t1: z, seed: 11 }];
 })();
+
+// WP-25: the gold waterfall pours along the top of the wall (and the side wall) from the crown until the sky clears.
+const CROWN_AT = FIREWORKS.find((f) => f.crown).t0 + RISE;
+const FALLS = { t0: CROWN_AT - 0.2, dur: Math.max(1.5, C.at('wave') - 4.2 - CROWN_AT) };
+
+// WP-25: the light of the bursts. Every bloom lights the room in its own colour: ramps in with the bloom (0.4 s, no
+// flash) and dies away over ≈ 1.5 s. Shared by the box faces, the tree, the side wall and the smoke haze.
+const GLOWS = FIREWORKS.map((f) => ({ t: f.t0 + f.rise, rgb: rgb(f.color), k: f.radius / 0.2 * (f.crown ? 1.4 : 1), lite: f.lite }));
+let lightMemo = { at: NaN, v: null };
+function burstLight(local) {
+  if (lightMemo.at === local) return lightMemo.v;
+  let L = 0, r = 0, g = 0, b = 0, best = 0, name = 'gold';
+  FIREWORKS.forEach((f, i) => {
+    if (PERF.fireworks && f.lite) return;
+    const a = local - GLOWS[i].t;
+    if (a < 0 || a > 6) return;
+    const e = GLOWS[i].k * (a < 0.4 ? easeInOutSine(a / 0.4) : Math.exp(-(a - 0.4) / 1.1));
+    L += e; r += GLOWS[i].rgb[0] * e; g += GLOWS[i].rgb[1] * e; b += GLOWS[i].rgb[2] * e;
+    if (e > best) { best = e; name = f.color; }
+  });
+  const v = L > 0.001 ? { level: Math.min(1, L * 0.55), rgb: [r / L, g / L, b / L], name } : { level: 0, rgb: [255, 220, 150], name };
+  lightMemo = { at: local, v };
+  return v;
+}
+// How much smoke hangs in the sky: builds with every burst, drifts away once the display ends.
+const SMOKE = (local) => clamp(GLOWS.filter((q) => q.t < local).length / (GLOWS.length * 0.6)) * (1 - C.prog(local, C.at('wave') - 3, C.at('cut')));
+/** Soft vertical light from above in an rgb colour (box faces, the side wall): top brighter, as from the sky. */
+function skyLight(ctx, w, h, [r, g, b], a) {
+  if (a <= 0.004) return;
+  const grd = ctx.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, `rgba(${r | 0},${g | 0},${b | 0},${a})`);
+  grd.addColorStop(1, `rgba(${r | 0},${g | 0},${b | 0},${a * 0.35})`);
+  additive(ctx, 1, () => { ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h); });
+}
+// WP-25: the whole room (tree, boxes, both walls) lights up together for one bar on the narrator's last
+// "¡Feliz Navidad!" (title +0.5): one slow swell and fall, no flash.
+const ROOM_BAR = (() => { const t0 = B.quantize(C.at('title') + 0.5), len = B.beatLen * B.perBar; return (local) => {
+  const p = (local - t0) / len; return p <= 0 || p >= 1.6 ? 0 : p < 0.5 ? easeInOutSine(p / 0.5) : 1 - easeInOutSine((p - 0.5) / 1.1); }; })();
+// WP-25: Santa's sleigh trail sheds snowflakes that drift down and settle on the gift boxes (top edges in wall coords).
+const FLAKES = Array.from({ length: 44 }, (_, i) => ({ k: (i + rand(i + 0.2)) / 44, dur: 5.5 + rand(i + 0.4) * 3, u: 0.1 + rand(i + 0.6) * 0.8, box: i % 3 ? 'box1' : 'box2', seed: i }));
+const SLEIGH_LEN = 9;
 
 // Family portrait (owner, 2026-11-18): a star-swarm portrait of Papá, Mamá and the baby, made from one family photo
 // with tools/portrait.js (only the light points are in the repo). It forms out of the swarm, sways, then holds
@@ -204,7 +277,34 @@ export default {
           }
         }
         for (const f of FOUNTAINS) sparkFountain(ctx, w, h, local, { ...f, y: 0.97, height: 0.3, alpha: 0.85 * A, surge: pulse });
+        // WP-25: the smoke builds behind the display, lit by each burst
+        const LT = burstLight(local);
+        smokeHaze(ctx, w, h, soft, { level: SMOKE(local), light: LT.rgb, lit: LT.level, alpha: A });
         for (const f of FIREWORKS) if (!(PERF.fireworks && f.lite)) firework3d(ctx, w, h, local, { ...f, alpha: A });
+        for (const mn of MINES) {
+          const [mx] = from(env, mn.at, 0.5, 1, mn.at === 'tree' ? [0.36, 0.97] : [0.86, 0.97]);
+          groundMine(ctx, w, h, local, { ...mn, x: mx, y: 0.985, height: mn.at === 'tree' ? 0.5 : 0.4, alpha: A });
+        }
+        waterfall(ctx, w, h, local, { ...FALLS, alpha: A, lite: PERF.fireworks });
+        // WP-25: snowflakes shed by the sleigh trail drift down onto the boxes, where the snow builds up
+        {
+          const s0 = C.at('sleigh');
+          if (local > s0 && local < C.at('fireworks') + 8) {
+            const path = (k) => [(-0.05 + k * 1.1), (0.44 - Math.sin(k * Math.PI) * 0.23)];
+            additive(ctx, 1, () => {
+              for (const f of FLAKES) {
+                const q = (local - s0 - f.k * SLEIGH_LEN) / f.dur;
+                if (q <= 0 || q >= 1) continue;
+                const [x0, y0] = path(f.k), [x1, y1] = from(env, f.box, f.u, 0, [0.8 + f.u * 0.12, 0.6]);
+                const e = easeInOutSine(q), x = (x0 + (x1 - x0) * e + Math.sin(q * 9 + f.seed) * 0.008) * w, y = (y0 + (y1 - y0) * q) * h;
+                ctx.globalAlpha = A * 0.9 * clamp(q * 8) * clamp((1 - q) * 6);
+                dot(ctx, glowSprite('snow', 0.45), x, y, 7 + (f.seed % 3) * 2);
+              }
+            });
+          }
+          const R = roomOf(env, w, h);
+          if (R) snowSettle(ctx, R, local, { depth: 0.7 * clamp((local - s0 - 5.5) / (SLEIGH_LEN + 4)) ** 0.8, alpha: A });
+        }
         snowfall(ctx, w, h, soft, { density: 0.5 * B.steps(local, C.at('wave'), 8), alpha: A });
         if (local > C.at('wave') - 2.5 && local < PETS_GONE) {
           const L = stageLayout(env, w, h);
@@ -235,6 +335,8 @@ export default {
             size: text ? 0.85 : 1,
           });
         }
+        // WP-25: the whole room lights for one bar on the last "¡Feliz Navidad!" (a warm glow rising from the floor)
+        { const rb = ROOM_BAR(local); if (rb > 0) { const grd = ctx.createLinearGradient(0, h, 0, 0); grd.addColorStop(0, rgba('gold', 0.3 * rb * A)); grd.addColorStop(1, rgba('candle', 0.1 * rb * A)); additive(ctx, 1, () => { ctx.fillStyle = grd; ctx.fillRect(0, 0, w, h); }); } }
         // Santa's goodnight (WP-14a): one slow pass over the tree, left of the greeting, waving once.
         const gk = (local - C.at('title') - NIGHT_AT) / NIGHT_LEN;
         if (gk > 0 && gk < 1) {
@@ -246,6 +348,10 @@ export default {
       case 'rightStrip':
         skyBase(zoneId, ctx, w, h, soft);
         stripSnow(ctx, w, h, soft, 0.4 + 0.4 * B.steps(local, C.at('wave'), 8), A);
+        // WP-25: the side wall glows in each burst's colour and gets its own share of the gold waterfall
+        { const LT = burstLight(local); skyLight(ctx, w, h, LT.rgb, 0.3 * LT.level * A); }
+        waterfall(ctx, w, h, local, { ...FALLS, cols: 9, seed: 17, alpha: A, lite: PERF.fireworks });
+        skyLight(ctx, w, h, rgb('gold'), 0.28 * ROOM_BAR(local) * A);
         break;
       case 'backdrop':
         // Gold sparkle snow behind the pets' wave (WP-08).
@@ -269,6 +375,9 @@ export default {
           const age = (B.at(local).barPhase + 0.5) % 1;
           wrapSweep(ctx, w, h, local, { p: f.top ? -0.3 + age * 2.6 : 2.3 - age * 2.6, face: f.face, color: f.top ? 'rose' : 'gold', alpha: 0.55 * A * fwOn * (1 - wv) });
         }
+        // WP-25: each burst's colour on the box faces (light from the sky above), and the room-wide last bar
+        { const LT = burstLight(local); skyLight(ctx, w, h, LT.rgb, 0.4 * LT.level * A * (1 - wv)); }
+        skyLight(ctx, w, h, rgb('gold'), 0.35 * ROOM_BAR(local) * A);
         // WP-20: the cottage opens for the wave: the cats in their windows.
         cottageFace(ctx, w, h, t, { box: f.box, face: f.face, alpha: A * wv, stage: true });
         if (wv > 0) {
@@ -284,6 +393,7 @@ export default {
         // WP-17: a climb into the fireworks, the tip on fire through them (brighter on each bar), a heartbeat under
         // the family constellation, and a gold wipe as the greeting is spelt.
         const FW = C.at('fireworks'), TI = C.at('title');
+        const LT = burstLight(local), rb = ROOM_BAR(local);
         megaTree(ctx, w, h, lt, { spin, alpha: A, mask: env?.zone?.mask, gain: 0.35, layers: [
           { pattern: 'climb', t: local, params: { t0: FW - 4, dur: 4, count: 3, turns: 2.5 }, colors: ['gold', 'snow', 'rose'], alpha: 1 },
           { pattern: 'tipFire', params: { reach: 0.3 }, colors: ['gold', 'candle'], alpha: C.env(local, FW, C.at('wave') - 2, 0.5, 2) * (0.6 + 0.4 * bar) },
@@ -293,6 +403,9 @@ export default {
           { pattern: 'helix', params: { count: 4, turns: 2, speed: 0.4, width: 0.15 }, colors: ['gold', 'cranberry', 'pine', 'ice', 'plum', 'rose'], alpha: C.prog(local, 2, 5) * (1 - 0.8 * fam) * (0.85 + 0.15 * pulse) },
           { pattern: 'twinkle', colors: ['gold', 'snow'], alpha: 0.55 },
           { pattern: 'plasma', colors: ['gold', 'candle', 'gold', 'rose'], alpha: 0.45 * fam * (0.8 + 0.2 * bar) },
+          // WP-25: the tree glows in each burst's colour, and lights fully for the room-wide last bar
+          { pattern: 'fill', colors: [LT.name], alpha: 0.5 * LT.level },
+          { pattern: 'fill', colors: ['gold'], alpha: 0.6 * rb },
         ] });
         break;
       }
