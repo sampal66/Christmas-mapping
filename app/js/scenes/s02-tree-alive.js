@@ -9,6 +9,7 @@ import { cueSheet, beatGrid, megaTree, ornamentPops, starHalo, projectedStar, ad
   wrapSweep, sparkleBurst, edgeTrace, clamp, rand } from '../fx/index.js';
 import { SHOW_HUES, mix, rgba } from '../palette.js';
 import { BEATMAPS } from './beatmaps.js';
+import { PERF } from '../perf.js';
 import { skyBase, from, beatClock, boxFace, BOX_ZONES } from './common.js';
 import { stripFairyCurtain, pixelAspect } from '../fx/strip.js';
 import { roomOf, treeCone, dripSparks, jumpPlan, jumpsLanded, lightJumps, baubles, ribbonShots, ribbonWrap, doveFlock,
@@ -76,14 +77,18 @@ function spills(ctx, R, T, local, A, { dark, rq, pulse, star, front = false, wal
   doveFlock(ctx, R, T, local, { t0: S, leave: G - RUSH, gone: G, star, alpha: lit });
   if (!front) flakeRings(ctx, R, local, { at: star, times: FLAKES, alpha: A });
 }
-/** The drop's room wash: a soft fill in the running look's colour (changes with the look: ≤ 1 per bar). */
-function wash(ctx, w, h, L, A, bar, local) {
-  if (!L || local >= CU) return;
+/** The drop's room wash: a soft fill in the running look's colour (changes with the look: ≤ 1 per bar).
+ *  washColor → (alpha) => css colour, or null when there is no wash. */
+const washAlpha = (A, bar) => A * 0.1 * (0.85 + 0.15 * bar);
+function washColor(L, A, bar, local) {
+  if (!L || local >= CU || A <= 0) return null;
   const c0 = L.look.colors[0];
-  additive(ctx, A * 0.1 * (0.85 + 0.15 * bar), () => {
-    ctx.fillStyle = L.first ? rgba(c0, 1) : mix(L.prev.colors[0], c0, L.x, 1);
-    ctx.fillRect(0, 0, w, h);
-  });
+  return (a) => (L.first ? rgba(c0, a) : mix(L.prev.colors[0], c0, L.x, a));
+}
+function wash(ctx, w, h, L, A, bar, local) {
+  const wc = washColor(L, A, bar, local);
+  if (!wc) return;
+  additive(ctx, washAlpha(A, bar), () => { ctx.fillStyle = wc(1); ctx.fillRect(0, 0, w, h); });
 }
 
 export default {
@@ -158,12 +163,11 @@ export default {
       // the fairy-light curtain chases the beat in the tree's colours (WP-23, B6); the doves fly through it
       const { n: bn, phase: bp } = B.at(local);
       stripFairyCurtain(ctx, w, h, bt, bn + bp, { alpha: A, level: (0.35 + 0.4 * build + 0.4 * drop * dark + 0.3 * glow) * (0.9 + 0.1 * bar),
-        colors: glow > 0.5 ? ['gold', 'candle', 'snow'] : L ? L.look.colors.slice(0, 3) : ['gold', 'snow', 'ice'], k: pixelAspect(env, w, h) });
+        colors: glow > 0.5 ? ['gold', 'candle', 'snow'] : L ? L.look.colors.slice(0, 3) : ['gold', 'snow', 'ice'], strands: PERF.spills ? 4 : 6, k: pixelAspect(env, w, h) });
       spills(ctx, room, T, local, A, { dark, rq, pulse, star });
       roomHit(ctx, w, h, A, hitD, hitG, change, col);
     } else if (zoneId === 'wall') {
       skyBase(zoneId, ctx, w, h, soft);
-      wash(ctx, w, h, L, A, bar, local);
       const [x, y] = from(env, 'tree', 0.5, 0.6, [0.3, 0.6]);
       const cx = x * w, cy = y * h;
       // Coloured echo round the tree: one show hue per bar after the drop (much stronger now), gold at the glow.
@@ -174,8 +178,11 @@ export default {
       const R = Math.min(w, h) * (0.55 + 0.25 * drop * dark);
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
       g.addColorStop(0, mix(ca, cb, k2, 0.9));
-      g.addColorStop(1, mix(ca, cb, k2, 0));
-      additive(ctx, A * (0.12 + 0.12 * build + 0.2 * drop * dark + 0.15 * glow) * (0.7 + 0.3 * bar), () => { ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2); });
+      const ka = A * (0.12 + 0.12 * build + 0.2 * drop * dark + 0.15 * glow) * (0.7 + 0.3 * bar);
+      // the drop's room wash rides on the same fill (its outer colour), so the wall pays for one full-size fill, not two
+      const wc = washColor(L, A, bar, local);
+      g.addColorStop(1, wc ? wc(Math.min(1, washAlpha(A, bar) / Math.max(ka, 1e-3))) : mix(ca, cb, k2, 0));
+      additive(ctx, ka, () => { ctx.fillStyle = g; if (wc) ctx.fillRect(0, 0, w, h); else ctx.fillRect(cx - R, cy - R, R * 2, R * 2); });
       // a ripple across the wall from the tree on the drop and on every look change
       ripple(ctx, w, h, cx, cy, local - D, 'gold', A * 1.2);
       if (L && !L.first) ripple(ctx, w, h, cx, cy, L.age, L.look.colors[0], A);

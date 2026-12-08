@@ -8,6 +8,7 @@
 import { rgba } from '../palette.js';
 import { TAU, rand, clamp, glowSprite, dot, additive, easeOutBack, easeOutCubic, easeInOutSine } from './util.js';
 import { stageToUnitMap } from '../homography.js';
+import { PERF } from '../perf.js';
 
 const mapCache = new WeakMap();
 /** stage → this canvas, re-solved only when the zone's quad changes (Calibrate edits it in place). */
@@ -91,7 +92,7 @@ export function dripSparks(ctx, R, T, local, { from = 0, to = Infinity, rate = 1
       const tw = 0.65 + 0.35 * Math.sin(local * (9 + 5 * rand(i + 0.4)) + i);
       const c = colors[i % colors.length], r = H * (0.011 + 0.009 * rand(i + 0.5));
       glow(ctx, R, P, r, c, alpha * fade * tw);
-      glow(ctx, R, [P[0] - vx * 0.06, P[1] - (0.22 * H * age - 0.03 * H) * 0.06], r * 0.7, c, alpha * fade * 0.5);
+      if (!PERF.spills) glow(ctx, R, [P[0] - vx * 0.06, P[1] - (0.22 * H * age - 0.03 * H) * 0.06], r * 0.7, c, alpha * fade * 0.5);
     }
   });
 }
@@ -188,7 +189,7 @@ export function baubles(ctx, R, T, local, { out, home = null, B, spin = 0, twink
       // each beat lights a third of them a little brighter, so they twinkle round the tree in turn
       const tw = 0.8 + 0.2 * twinkle * ((b.i + beatN) % 3 === 0 ? 1 : 0.3);
       const a = alpha * b.a * tw;
-      glow(ctx, R, b.P, b.r * 3, b.color, a * 0.55, 0.15);
+      if (!PERF.spills) glow(ctx, R, b.P, b.r * 2.4, b.color, a * 0.6, 0.15);
       glow(ctx, R, b.P, b.r * 1.25, b.color, a, 0.55);
       glow(ctx, R, [b.P[0] - b.r * 0.35, b.P[1] - b.r * 0.4], b.r * 0.5, 'snow', a * 0.9, 0.4);
     }
@@ -310,7 +311,7 @@ export function doveFlock(ctx, R, T, local, { t0, leave = Infinity, gone = Infin
         dx = nx - x; dy = ny - y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
         x = nx; y = ny; flap = Math.sin(local * TAU * 3.2 + i); fade *= 1 - ek * ek;
       }
-      if (s < 1) for (let k = 1; k <= 4; k++) { const [tx, ty] = pos(Math.max(0, e - k * 0.006)); glow(ctx, R, [tx, ty], H * (0.009 - k * 0.0013), 'gold', alpha * fade * (0.6 - k * 0.12)); }
+      if (s < 1 && !PERF.spills) for (let k = 1; k <= 4; k++) { const [tx, ty] = pos(Math.max(0, e - k * 0.006)); glow(ctx, R, [tx, ty], H * (0.009 - k * 0.0013), 'gold', alpha * fade * (0.6 - k * 0.12)); }
       dove(ctx, R, x, y, dx, dy, flap, H * 0.075, color, alpha * fade);
     }
   });
@@ -332,7 +333,7 @@ function dove(ctx, R, x, y, dx, dy, flap, S, color, a) {
     for (let k = 1; k <= 5; k++) { const q = k / 5, zig = k % 2 ? 0.05 : 0; pts.push([tip[0] + (root1[0] - tip[0]) * q - zig, tip[1] + (root1[1] - tip[1]) * q + zig * Math.sign(f || 1)]); }
     return pts;
   };
-  glow(ctx, R, [x, y], S * 0.75, 'gold', a * 0.5, 0.12);
+  glow(ctx, R, [x, y], S * 0.55, 'gold', a * 0.55, 0.12);
   ctx.globalAlpha = a * 0.5;
   path(ctx, R, wing(flap * 0.8 - 0.15, 0.1).map(P), true); ctx.fillStyle = rgba('ice', 0.85); ctx.fill();
   ctx.globalAlpha = a;
@@ -349,6 +350,7 @@ export function flakeRings(ctx, R, local, { at, times, n = 20, alpha = 1, life =
   ctx.lineCap = 'round';
   additive(ctx, 1, () => {
     times.forEach((t0, ring) => {
+      if (ring && PERF.spills) return;
       const age = local - t0;
       if (age < 0 || age > life) return;
       const m = ring ? Math.round(n * 0.6) : n;
