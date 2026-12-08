@@ -53,9 +53,9 @@ A browser-based projection-mapping tool for the iPad. It has no build step: plai
   `js/palette.js`. Show also has **Cut ⏭** (jump to the current scene's `cut` cue, for the on-the-night cut list), a
   **Finale: projected star** checkbox (live-moment fallback) and an fps/draw-time readout.
 - **Performance valves** (only if the fps readout drops on the wall): open the app once as
-  `index.html?perf=portrait,toys,fireworks,tree` (any of the four, or `all`). The choice is saved on the iPad, so the
+  `index.html?perf=portrait,toys,fireworks,tree,clips` (any of them, or `all`). The choice is saved on the iPad, so the
   home-screen icon keeps it; `?perf=none` turns them off again. `portrait`: s10 family portrait 4,877 → 3,500 lights;
-  `toys`: a third fewer s04 objects per toss wave; `fireworks`: a third fewer s10 shells; `tree`: about half the mega-tree lights in every scene (details in `js/perf.js`).
+  `toys`: a third fewer s04 objects per toss wave; `fireworks`: a third fewer s10 shells; `tree`: about half the mega-tree lights in every scene; `clips`: the characters animate at 15 fps instead of 30 (details in `js/perf.js`). The fps readout also says `clips GPU` (fast keying) or `clips CPU` (fallback).
 - **Sky brightness** (WP-19): the night-sky blue is darker by default so the room and the tree stay dark. To try
   another level on the wall, open `index.html?sky=night` (darker), `?sky=black` (stars only) or `?sky=dusk` (the old
   blue); `?sky=dark` is the default. The choice is saved on the iPad.

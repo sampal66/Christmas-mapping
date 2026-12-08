@@ -10,6 +10,7 @@
 // Safari plays <video> only from sources that answer range requests, which service-worker cache hits do not.
 // A clip that is missing or still loading makes drawClip() return false, and the caller draws its code placeholder.
 import * as media from '../media.js';
+import { PERF } from '../perf.js';
 
 /** Clips committed under app/assets/clips/ (others can still come from the media pack). */
 export const CLIP_FILES = [
@@ -35,6 +36,8 @@ const BASE = new URL('../../assets/clips/', import.meta.url).href;
 const clips = new Map();            // id → { video, ready, failed, keyed canvas }
 let playing = false;
 let frameNo = 0;
+/** Running totals for tools/story-cost.js and the panel: clips keyed, ms spent keying, seeks issued. */
+export const clipStats = { keys: 0, keyMs: 0, seeks: 0, gpu: () => gpuOk };
 
 function load(id) {
   const c = { video: null, ready: false, failed: false, drawn: -1, src: null, out: null, keyedAt: -1 };
@@ -101,56 +104,156 @@ export function clipsFrame(isPlaying) {
   frameNo++;
 }
 
+// WP-16b (21–22 fps seen in s03 on the wall): keying was most of a story frame's cost. It ran on the full video
+// (≈ 600 × 1080 px) every time currentTime moved, i.e. every draw at 60 fps for 30 fps clips. Now a clip is keyed
+// once per video frame (FPS: every committed clip is 30 fps), at the size it is drawn (KEY_OVER larger, rounded up to
+// KEY_STEP px so an easing size doesn't re-allocate every frame), and once for all zones that draw it in a frame (the
+// largest size asked for this frame or the last one).
+const FPS = 30;
+const keyFps = () => (PERF.clips ? FPS / 2 : FPS);      // ?perf=clips: key every other video frame ("on twos")
+const KEY_STEP = 16, KEY_OVER = 1.25;
+
+// The fade ramp of the old CPU keyer, as alpha: rows at the top and columns at each side ramp to transparent.
+const rampAt = (i, n) => ((i + 0.5) / n) ** 1.5;
+
+// GPU keying (WP-16b): the matte half is drawn through an SVG colour-matrix filter that turns its red channel into
+// alpha, then the colour half is drawn 'source-in' over it, so no pixel ever comes back to the CPU (the readback is
+// what stalls a frame on the iPad). Canvas filters are fairly new in Safari, so the path checks itself once on a tiny
+// test frame and the CPU keyer below is used if the result is wrong (or filters are missing).
+const MATTE_FILTER = 'url(#clip-matte-alpha)';
+let gpuOk = null;
+function gpuKeying() {
+  if (gpuOk !== null) return gpuOk;
+  gpuOk = false;
+  if (new URLSearchParams(globalThis.location?.search || '').get('keyer') === 'cpu') return false;   // tools: compare paths
+  try {
+    if (!document.getElementById('clip-matte-alpha')) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('width', '0'); svg.setAttribute('height', '0');
+      svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      svg.innerHTML = '<filter id="clip-matte-alpha" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">'
+        + '<feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0"/></filter>';
+      document.body.appendChild(svg);
+    }
+    // test frame: colour (200, 100, 50) over a 50 % grey matte → expect that colour at alpha ≈ 128
+    const t = document.createElement('canvas'); t.width = 2; t.height = 4;
+    const tc = t.getContext('2d');
+    tc.fillStyle = 'rgb(200,100,50)'; tc.fillRect(0, 0, 2, 2);
+    tc.fillStyle = 'rgb(128,128,128)'; tc.fillRect(0, 2, 2, 2);
+    const o = document.createElement('canvas'); o.width = 2; o.height = 2;
+    keyGpu(o.getContext('2d', { willReadFrequently: true }), t, 2, 2, 2, 2, 0);
+    const [r, g, b, al] = o.getContext('2d', { willReadFrequently: true }).getImageData(1, 1, 1, 1).data;
+    gpuOk = Math.abs(al - 128) <= 4 && Math.abs(r - 200) <= 8 && Math.abs(g - 100) <= 8 && Math.abs(b - 50) <= 8;
+  } catch { gpuOk = false; }
+  return gpuOk;
+}
+
+const fadeMasks = new Map();
+/** A tw × th canvas whose alpha is the fade ramp (1 inside), for 'destination-in'. */
+function fadeMask(tw, th, fade) {
+  const key = `${tw}x${th}x${fade}`;
+  let m = fadeMasks.get(key);
+  if (m) return m;
+  if (fadeMasks.size > 64) fadeMasks.clear();
+  m = document.createElement('canvas'); m.width = tw; m.height = th;
+  const img = new ImageData(tw, th), d = img.data;
+  const rows = Math.min(th, Math.round(fade * th)), cols = Math.min(tw >> 1, Math.round(fade * tw));
+  for (let y = 0; y < th; y++) {
+    const ky = y < rows ? rampAt(y, rows) : 1;
+    for (let x = 0; x < tw; x++) {
+      const kx = x < cols ? rampAt(x, cols) : tw - 1 - x < cols ? rampAt(tw - 1 - x, cols) : 1;
+      const i = (y * tw + x) * 4;
+      d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 255 * ky * kx;
+    }
+  }
+  m.getContext('2d').putImageData(img, 0, 0);
+  fadeMasks.set(key, m);
+  return m;
+}
+
+function keyGpu(o, src, vw, vh, tw, th, fade) {
+  o.save();
+  o.imageSmoothingQuality = 'high';
+  o.globalCompositeOperation = 'copy';
+  o.filter = MATTE_FILTER;
+  o.drawImage(src, 0, vh, vw, vh, 0, 0, tw, th);           // alpha ← matte (the halves scaled separately: no bleed)
+  o.filter = 'none';
+  o.globalCompositeOperation = 'source-in';
+  o.drawImage(src, 0, 0, vw, vh, 0, 0, tw, th);            // colour, kept where the matte is
+  if (fade > 0) { o.globalCompositeOperation = 'destination-in'; o.drawImage(fadeMask(tw, th, fade), 0, 0); }
+  o.restore();
+}
+
+function keyCpu(c, v, vw, vh, tw, th, fade) {
+  if (!c.src || c.src.width !== tw || c.src.height !== th * 2) { c.src = document.createElement('canvas'); c.src.width = tw; c.src.height = th * 2; }
+  // Not willReadFrequently: that keeps the canvas on the CPU, so the whole video frame would be read back and scaled
+  // there; on a GPU canvas the video is scaled down first and only the small result is read back.
+  const sctx = c.src.getContext('2d');
+  sctx.imageSmoothingQuality = 'high';
+  sctx.clearRect(0, 0, tw, th * 2);
+  sctx.drawImage(v, 0, 0, vw, vh, 0, 0, tw, th);
+  sctx.drawImage(v, 0, vh, vw, vh, 0, th, tw, th);
+  const d = sctx.getImageData(0, 0, tw, th * 2).data, n = tw * th * 4;
+  const d32 = new Uint32Array(d.buffer, d.byteOffset, n >> 1), m = n >> 2;
+  // alpha ← matte's red channel, same pixel one half below (RGBA bytes = little-endian 0xAABBGGRR)
+  for (let i = 0; i < m; i++) d32[i] = (d32[i] & 0x00ffffff) | ((d32[i + m] & 0xff) << 24);
+  // Soft top edge: the generated clips cut some ear tips at the frame's top row, so the top rows ramp to
+  // transparent and the cut reads as a soft tip instead of a flat line.
+  const rows = Math.min(th, Math.round(fade * th));
+  for (let y = 0; y < rows; y++) {
+    const k = rampAt(y, rows);
+    for (let i = y * tw * 4 + 3, e = i + tw * 4; i < e; i += 4) d[i] *= k;
+  }
+  // WP-19: the same soft ramp on the left and right edges (a paw or tail cut by the video's side read as a hard
+  // vertical line on the wall, e.g. Gandalf's pop in s04).
+  const cols = Math.min(tw >> 1, Math.round(fade * tw));
+  for (let x = 0; x < cols; x++) {
+    const k = rampAt(x, cols);
+    for (let i = x * 4 + 3, j = (tw - 1 - x) * 4 + 3; i < n; i += tw * 4, j += tw * 4) { d[i] *= k; d[j] *= k; }
+  }
+  c.out.getContext('2d').putImageData(new ImageData(d.subarray(0, n), tw, th), 0, 0);
+}
+
 /**
  * The clip's current frame as a transparent canvas: colour (top half of the video) with the matte (bottom half) as
- * alpha. Rebuilt only when the video's time has moved, so a paused clip costs nothing.
+ * alpha, `need` px tall (the drawn height on the canvas, in device px). Rebuilt only on a new video frame or size, so a
+ * paused clip costs nothing.
  */
-function keyed(c, fade = 0) {
+function keyed(c, fade, need) {
   const v = c.video;
-  const w = v.videoWidth, h2 = v.videoHeight, h = h2 >> 1;
-  if (!c.out || c.out.width !== w || c.out.height !== h) {
-    c.src = document.createElement('canvas'); c.src.width = w; c.src.height = h2;
-    c.out = document.createElement('canvas'); c.out.width = w; c.out.height = h;
+  const vw = v.videoWidth, vh = v.videoHeight >> 1;
+  if (c.needAt !== frameNo) { c.lastNeed = c.needAt === frameNo - 1 ? c.need : 0; c.need = 0; c.needAt = frameNo; }
+  c.need = Math.max(c.need, need);
+  const th = Math.min(vh, Math.ceil(Math.max(c.need, c.lastNeed) * KEY_OVER / KEY_STEP) * KEY_STEP);
+  const tw = Math.max(1, Math.round(vw * th / vh));
+  if (!c.out || c.out.height !== th || c.out.width !== tw) {
+    c.out = document.createElement('canvas'); c.out.width = tw; c.out.height = th;
     c.keyedAt = -1;
   }
   if (c.fade !== fade) { c.fade = fade; c.keyedAt = -1; }
-  if (c.keyedAt === v.currentTime || v.seeking) return c.keyedAt >= 0 || v.seeking ? c.out : null;
+  const fi = Math.round(v.currentTime * keyFps());
+  if (c.keyedAt === fi || v.seeking) return c.keyedAt >= 0 || v.seeking ? c.out : null;
+  const k0 = performance.now();
   try {
-    const sctx = c.src.getContext('2d', { willReadFrequently: true });
-    sctx.drawImage(v, 0, 0);
-    const img = sctx.getImageData(0, 0, w, h2);
-    const d = img.data, n = w * h * 4;
-    for (let i = 3; i < n; i += 4) d[i] = d[i + n - 3];       // alpha ← matte's red channel, same pixel one half below
-    // Soft top edge: the generated clips cut some ear tips at the frame's top row, so the top rows ramp to
-    // transparent and the cut reads as a soft tip instead of a flat line.
-    const rows = Math.min(h, Math.round(fade * h));
-    for (let y = 0; y < rows; y++) {
-      const k = ((y + 0.5) / rows) ** 1.5;
-      for (let i = y * w * 4 + 3, e = i + w * 4; i < e; i += 4) d[i] *= k;
-    }
-    // WP-19: the same soft ramp on the left and right edges (a paw or tail cut by the video's side read as a hard
-    // vertical line on the wall, e.g. Gandalf's pop in s04).
-    const cols = Math.min(w >> 1, Math.round(fade * w));
-    for (let x = 0; x < cols; x++) {
-      const k = ((x + 0.5) / cols) ** 1.5;
-      for (let i = x * 4 + 3, j = (w - 1 - x) * 4 + 3; i < n; i += w * 4, j += w * 4) { d[i] *= k; d[j] *= k; }
-    }
-    c.out.getContext('2d').putImageData(new ImageData(d.subarray(0, n), w, h), 0, 0);
-    c.keyedAt = v.currentTime;
+    if (gpuKeying()) keyGpu(c.out.getContext('2d'), v, vw, vh, tw, th, fade);
+    else keyCpu(c, v, vw, vh, tw, th, fade);
+    c.keyedAt = fi; c.keyN = (c.keyN || 0) + 1;
+    clipStats.keys++; clipStats.keyMs += performance.now() - k0;
   } catch { return c.keyedAt >= 0 ? c.out : null; }
   return c.out;
 }
 
 /** Test hook only: [x0, y0, x1, y1] of the keyed frame's opaque pixels (alpha > 50 %), in frame px; null if empty. */
 function matteBox(c, frame) {
-  if (c.matteAt === c.keyedAt && c.matte !== undefined) return c.matte;
+  if (c.matteAt === c.keyN && c.matte !== undefined) return c.matte;
   const { width: w, height: h } = frame;
   const d = frame.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (d[(y * w + x) * 4 + 3] > 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
-  c.matteAt = c.keyedAt;
+  c.matteAt = c.keyN;
   c.matte = x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
   return c.matte;
 }
@@ -173,20 +276,24 @@ export function drawClip(ctx, id, time, opts = {}) {
   if (alpha <= 0.01) return true;
   const ct = loop ? ((time % dur) + dur) % dur : Math.min(Math.max(time, 0), dur - 0.04);
   c.drawn = frameNo;
-  v.loop = loop;
+  if (v.loop !== loop) v.loop = loop;
   const moving = playing && (loop || time < dur);
   if (Math.abs(v.currentTime - ct) > (moving ? 0.15 : 0.02) && !v.seeking) {
+    clipStats.seeks++;
     try { v.currentTime = ct; } catch { /* not seekable yet */ }
   }
   if (moving && v.paused) v.play().catch(() => {});
   else if (!moving && !v.paused) v.pause();
 
-  const frame = keyed(c, topFade);
-  if (!frame) { probe?.({ id, time, drawn: false }); return false; }
   const [u0, v0, u1, v1] = crop;
+  // drawn height of the whole frame in device px (the canvas transform's larger axis scale covers ctx.scale(k, 1))
+  const m = ctx.getTransform();
+  const need = h / (v1 - v0) * Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d));
+  const frame = keyed(c, topFade, need);
+  if (!frame) { probe?.({ id, time, drawn: false }); return false; }
   const fw = frame.width, fh = frame.height;
   const sw = (u1 - u0) * fw, sh = (v1 - v0) * fh;
-  const dh = h, dw = h * sw / sh;
+  const dh = h, dw = h * ((u1 - u0) * v.videoWidth) / ((v1 - v0) * (v.videoHeight >> 1));
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.translate(x, y);

@@ -37,8 +37,8 @@
 | WP-11c | [s06 atlas art from *Urania's Mirror*](work-packages/WP-11c-urania-art.md) (owner: current plates distorted, grid unwanted) | WP-11b | ✅ done (PR #10, same session) | `claude/wp-11b-pet-constellations` | C1 |
 | WP-09a | [Projector placement + guided room survey](work-packages/WP-09a-room-survey.md): find the projector spot with live wall guides (frame, level grid, stage target vs. the real tree shadow), then the tape-measure survey from that spot; tree shadow + obstacles in the model, fit report, box suggestions | WP-16 | ✅ done (PR #27, merged at the owner's request) | `claude/wp-09a-room-survey` | M1–M4, C1 |
 | WP-09b | [Guided calibration from the survey](work-packages/WP-09b-guided-calibration.md): zone-by-zone nudges over the model (kept as offsets), star on the topper, scene preview + margins, show-night quick re-check | WP-09a + the owner's setup on the wall | ✅ done (PRs #28–#30; owner calibrated by hand and ran the show on the wall) | `claude/wp-09b-guided-calibration` | M1–M4, C1 |
-| WP-16b | [Story-scene frame rate](work-packages/WP-16b-story-fps.md): 21–22 fps seen on the wall in s03 → the frozen Connor (chain 1/5) | PR #35 | 🟢 ready (opened 2026-12-08) | — | M1, C2 |
-| WP-23 | [The tree spills into the room](work-packages/WP-23-tree-spills.md): baubles, light ribbons, doves; s01/s02 side walls (chain 2/5) | WP-16b | ⚪ next | — | C1 |
+| WP-16b | [Story-scene frame rate](work-packages/WP-16b-story-fps.md): 21–22 fps seen on the wall in s03 → the frozen Connor (chain 1/5) | PR #35 | ✅ merged (PR #36, owner 2026-12-08); iPad fps check on the wall left | — | M1, C2 |
+| WP-23 | [The tree spills into the room](work-packages/WP-23-tree-spills.md): baubles, light ribbons, doves; s01/s02 side walls (chain 2/5) | WP-16b | 🟢 ready (opened 2026-12-08) | — | C1 |
 | WP-25 | [Fireworks round 2 + finale](work-packages/WP-25-fireworks-2.md): palm, kamuro, dahlia, pistil, horsetail, star/snowflake shells, mines, waterfall, reflections (chain 3/5) | WP-23 | ⚪ | — | C1 |
 | WP-24a | [Box bows + s03–s05 side walls and touches](work-packages/WP-24a-boxes-and-story.md); delete rabbit clips (chain 4/5) | WP-25 | ⚪ | — | C1, C2 |
 | WP-24b | [s06 Great Bear + s06–s09 side walls and touches](work-packages/WP-24b-sky-and-story.md) (chain 5/5) | WP-24a | ⚪ | — | C1, C2 |
@@ -81,6 +81,9 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 ## Handoff log
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
+
+- **2026-12-08 · WP-16b story fps** — 0 credits. Measured with the clips really playing (new `tools/story-cost.js`; flash-check's cost table never loaded the videos): keying ≈ 55 % of a story frame. `fx/clips.js` now keys once per video frame (30 fps, not every draw), once per frame for all zones, at the drawn size, and on the GPU (SVG colour-matrix canvas filter + `source-in`, no readback; self-test → CPU fallback). Headless ms/frame: s03 38.6 → 25.1, s05 42.9 → 32.0, s07 33.7 → 26.0, s08 46.4 → 34.5, s10 wave 55.7 → 42.1 (keying −45…−55 %; the rest is software video decode + tree/sky raster). New valve `?perf=clips` (15 fps keying): 20–33 ms. Stills identical by eye (mean Δ 0.05/255). sw.js v47.
+  Not done: `stageLayout` cache (0.04 ms a call: not worth an invalidation bug). Left: iPad check on the wall: the fps line should read `clips GPU`; if it reads `clips CPU`, Safari lacks canvas filters (still faster than before). PR #36 merged on the owner's word; WP-23 session opened.
 
 - **2026-12-08 · Planning for the chain** — owner said "merge" + "apply all the proposed fixes". Briefs WP-16b, 23, 25, 24a, 24b written (order: fps first, then the tree, fireworks, boxes, sky); "Session chain" rules above. PR #35 merged with #34. Next: WP-16b session opened by this session.
 
