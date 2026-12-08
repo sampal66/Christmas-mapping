@@ -206,7 +206,11 @@ function lidCorners(M) {
   }
   return [[fl[0], fl[1] - 1], fl, fr];
 }
+// Owner (2026-12-08): no lids in the box scenes; a replacement is being chosen (docs/work-packages/REVIEW-2026-12-08.md).
+// Kept behind a switch so the code is still there if a lid comes back.
+const SHOW_LID = false;
 function drawLid(ctx, w, h, local, env, alpha) {
+  if (!SHOW_LID) return;
   const pop = lidLift(local, 'box1');
   if (pop <= 0.01) return;
   const M = stageMap(env, w, h), lid = M && lidCorners(M);

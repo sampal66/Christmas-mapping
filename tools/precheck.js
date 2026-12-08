@@ -3,6 +3,7 @@
 // render cost) are caught before the owner reviews each scene by eye. Node + the preinstalled Playwright; no new deps.
 //
 // Usage: node tools/precheck.js [--mix master-mix.m4a] [--layout mapping-layout.json] [--out precheck] [--no-flash] [--no-sheets]
+//        node tools/precheck.js --snap 95.5,212 [--layout …] [--out dir]   → just <out>/snap-<t>.png per show time (before/after stills)
 //   --layout: the Mapper's exported layout (Layout file → Export) instead of the default one, so placement and overlap
 //   checks use the real calibrated wall (WP-19). Keep the owner's file out of git unless they say otherwise.
 //   Writes <out>/report.md and <out>/sheet-<scene>.png (scratch output: precheck/ is git-ignored, never commit it).
@@ -287,6 +288,15 @@ async function contactSheet(browser, scene, frames, file) {
     await page.goto(`http://localhost:${server.address().port}/__precheck.html`);
     await page.evaluate(pageSetup, LAYOUT);
     layoutMargin = await page.evaluate(() => window.__pc.margin);
+    if (opt('snap', '')) {
+      for (const t of opt('snap', '').split(',').map(Number)) {
+        await page.evaluate((x) => window.__pc.frame(x), t);
+        const file = path.join(OUT, `snap-${t}.png`);
+        fs.writeFileSync(file, await page.locator('#stage').screenshot());
+        console.log(path.relative(ROOT, file));
+      }
+      await browser.close(); server.close(); return;
+    }
 
     // 1 · assembly: every scene drawn every SAMPLE s; which clips are asked for
     for (const s of table) {

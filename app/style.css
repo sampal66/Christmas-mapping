@@ -81,6 +81,12 @@ details > * + * { margin-top: 6px; }
 .dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .dpad select { min-height: 40px; padding: 4px; text-align: center; }
 input[type=range] { flex: 1; }
+/* Show position: full width and easy to grab on the iPad; the ticks (set in main.js) mark where each scene starts. */
+#seekBar { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; margin: 4px 0 2px;
+  background-color: transparent; background-repeat: no-repeat; background-size: 100% 14px; background-position: center; }
+#seekBar::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #ffffff40; }
+#seekBar::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%;
+  background: #ffd34d; border: 2px solid #1b1f2e; }
 
 .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
 button:disabled { opacity: 0.4; }

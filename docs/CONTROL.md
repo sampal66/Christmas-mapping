@@ -4,7 +4,7 @@
 > Big parts are built in **separate Claude sessions**, one work package (WP) each, so no session's context
 > window gets large. Rules: [AGENTS.md §03a](AGENTS.md#03a--session-strategy-small-context-windows).
 
-**Show date:** 2026-12-24 · **Last updated:** 2026-12-06 · **Live app:** https://sampal66.github.io/Christmas-mapping/
+**Show date:** 2026-12-24 · **Last updated:** 2026-12-08 · **Live app:** https://sampal66.github.io/Christmas-mapping/
 
 ---
 
@@ -45,6 +45,8 @@
 | WP-20 | [Gift boxes as live stages: pets in windows/door/faces; ends the s07 tower crowding](work-packages/WP-20-boxes-as-stages.md) (notes 4, 8; 0 credits, optional window-peek clips ≈ 9.2k only if approved) | WP-19 | ✅ merged (PR #32) | — | C1, C2 |
 | WP-21 | [s05 Mickey as a 1928 cartoon on an old film screen](work-packages/WP-21-mickey-1928.md) (note 5; 0 credits, drawn in code) | — | 🟡 built, in the combined review PR #32 | `claude/modest-noether-2ildda` | C2, C3 |
 | WP-22 | [Star transitions: varied and natural in a night sky (no repeated swirl, no galaxy shapes)](work-packages/WP-22-star-transitions.md) (note 6; 0 credits) | WP-20 | ✅ merged (PR #32) | — | C1, C2 |
+| FIX-12-08 | Owner fixes 2026-12-08: s02→s03 stall (music watchdog + clips load in the background), 15 s Continue countdown + full-width seek bar, bigger cat windows, Alaska on the roof (s07), Santa not cut, no lids / cow / bunnies / ring shells; **[review + proposals](work-packages/REVIEW-2026-12-08.md)** | PR #34 | 🟡 draft PR (built on PR #34's branch) | `claude/fixes-review-1796751390` | M5, C1, C2 |
+| WP-23/24/25 | Proposed in [REVIEW-2026-12-08](work-packages/REVIEW-2026-12-08.md): tree spills into the room · box/sky/side-wall fillers · fireworks round 2 (0 credits) | owner picks | ⚪ waiting on owner picks | — | C1 |
 | WP-09 | [Rehearsal checklist](work-packages/WP-09-rehearsal-checklist.md) → **[docs/REHEARSAL.md](REHEARSAL.md)**: focus on the topper + keystone off, Safari tab, quick re-check, sound level; perf valves if fps drops (`?perf=portrait,toys,fireworks`) | WP-18 | 🟡 checklist merged (PR #32); dress rehearsal on the wall left | — | success metrics |
 
 Status keys: 🟢 ready to start · 🔵 in progress · 🟡 in review (PR open) · ✅ done · ⚪ waiting on a dependency · ⏸️ deferred
@@ -70,6 +72,9 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 ## Handoff log
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
+
+- **2026-12-08 · Owner fixes + review** — 0 credits. Branch from PR #34 (not merged yet: merge #34 first, or this PR carries it). Stall at s02→s03: `MasterClock.tick()` watchdog + `preloadInOrder()` from the pre-show (needs the iPad check: panel fps line shows `music restarted ×N`). Continue = 15 s countdown, second tap goes now. Seek bar full width with scene ticks. COTTAGE windows bigger (door moved left), s07 Alaska `L.onRoof()`, Santa clamp, lid/cow behind switches (`SHOW_LID`, `COW.on`), rabbits off (clips still committed), no ring shells. sw.js v46.
+  `precheck.js --snap t1,t2` writes single stills (before/after). Left: owner picks in REVIEW-2026-12-08 (B1–B7) → write WP-23/24/25 briefs; WP-16b still open.
 
 - **2026-12-06 · Opening rework + s04 lids** — 0 credits. Owner: "the opening looks slow and static" + "override the light flashes rule" + "the boxes with a lid look odd". s02: 6 tree looks changing every 2 bars after the drop (every bar from `spiral`), each change a wipe + tip shockwave + wall ripple + colour hit on boxes/strip; boxes added to s02; whole-room hit at the drop; blackout at `cut`, then the rush (strands, wall sparks, tower glow) into the star's gold burst. s01: boxes pulse on the beat with sweeps, tree rings + swell wipes. s04: the lid is a stage-space gift lid (`toys.giftLid`) drawn on wall + rightStrip so it crosses the room corner; box2 bursts light from its top instead of an impossible lid.
   Flash rule: `flash-check` jump limit 0.5 → 0.9 (`JUMP_MAX`), flashes still ≤ 3/s. Gotcha: the snapshot seek bar has a 0.001 step (≈ 0.9 s on the full show): set `step = 'any'` before seeking.

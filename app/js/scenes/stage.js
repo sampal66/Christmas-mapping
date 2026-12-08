@@ -267,7 +267,10 @@ export function stageLayout(env, w, h) {
     },
     guest: door ? paneSlot(door, 'rabbit') : xy(L.towerAt(0.5)),       // the larger guest sets the door's fit
     door,
-    atDoor: (who, flip = false) => (door ? { ...paneSlot(door, who), flip } : null),   // a pet in the open door (s07 Alaska)
+    atDoor: (who, flip = false) => (door ? { ...paneSlot(door, who), flip } : null),   // a pet in the open door
+    // On the cottage roof at full size (owner 2026-12-08: s07 Alaska squeezed into the door read far too small).
+    // zone 'wall': the box zones skip her, the wall draws her standing on the snowy roof line.
+    onRoof: (s = 0.4, flip = true) => ({ ...xy(L.towerAt(s)), flip, zone: 'wall' }),
     panes: [spot('orion'), spot('gandalf'), door].filter(Boolean),
     chimney,
     margin: { floor: floor.spare, tower: Math.min(fit(orion, 'orion'), fit(gandalf, 'gandalf')) },

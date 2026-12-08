@@ -96,7 +96,7 @@ const PETS = [
 // Hey Diddle Diddle (WP-13b, B0): in the quiet middle section after the last ride, the drones the swarm dissolved
 // into gather again as the cow jumping over the moon, where the constellations stood, just as the lost star slips
 // away over it; it flies back to the sky 1 s before 'out'. from: seconds after 'glint'.
-const COW = { cue: 'glint', from: 2.5, x: 0.66, y: 0.36, size: 0.2 };
+const COW = { on: false, cue: 'glint', from: 2.5, x: 0.66, y: 0.36, size: 0.2 };
 
 // The lost star (the tree's five-point star, now a night-sky star since it escaped in s03) travels through the
 // whole scene: it arrives from the sky where it vanished, rides with the swarm into each constellation and rests
@@ -195,9 +195,12 @@ export default {
             source: { cloud: sequence()[p.src].cloud, cx: SWARM.cx, cy: SWARM.cy, scale: SWARM.scale } });
         }
         // The cow over the moon (see COW), out of the dissolved swarm.
-        const c0 = C.at(COW.cue) + COW.from;
-        portraitSwarm(ctx, w, h, bt, local - c0, { data: COW_MOON, x: COW.x, y: COW.y, size: COW.size, alpha: A, end: C.at('out') - 1 - c0,
-          hold: [4, 9], source: { cloud: sequence()[4].cloud, cx: SWARM.cx, cy: SWARM.cy, scale: SWARM.scale } });
+        // Owner (2026-12-08): the cow and moon are out; a new filler is being chosen (REVIEW-2026-12-08.md).
+        if (COW.on) {
+          const c0 = C.at(COW.cue) + COW.from;
+          portraitSwarm(ctx, w, h, bt, local - c0, { data: COW_MOON, x: COW.x, y: COW.y, size: COW.size, alpha: A, end: C.at('out') - 1 - c0,
+            hold: [4, 9], source: { cloud: sequence()[4].cloud, cx: SWARM.cx, cy: SWARM.cy, scale: SWARM.scale } });
+        }
         // The named stars as real stars (spectral colours, spikes on the bright ones) once each figure has formed.
         const P = projector(w, h, view);
         const F = formationState(local, sequence());

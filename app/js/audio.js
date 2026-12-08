@@ -15,6 +15,26 @@ export class MasterClock {
     this._silentBase = 0;      // silent clock: media time at _silentStart
     this._silentStart = 0;
     this.audio.addEventListener('ended', () => { this.playing = false; });
+    this._lastMedia = -1;      // watchdog: media time seen at _lastMove
+    this._lastMove = 0;
+    this._lastKick = 0;
+    this.recoveries = 0;       // how many times the watchdog restarted the music (shown in the perf label)
+  }
+
+  // Watchdog, called once per frame while the show runs. iPad Safari has been seen to stop the music on its own at the
+  // s02 → s03 change (the first story clips start loading and decoding there), leaving the show frozen until the
+  // operator pressed Play again. If we still mean to play but the element is paused, or its time has not moved for
+  // 1.5 s, start it again from where it is (at most once a second; this runs from the original Play's permission).
+  tick(now = performance.now()) {
+    if (!this.hasAudio || !this.playing || this.audio.ended) { this._lastMedia = -1; return; }
+    const m = this.audio.currentTime;
+    if (m !== this._lastMedia) { this._lastMedia = m; this._lastMove = now; }
+    const stuck = this.audio.paused || now - this._lastMove > 1500;
+    if (!stuck || now - this._lastKick < 1000) return;
+    this._lastKick = now; this.recoveries++;
+    console.warn(`master clock: music stopped at ${m.toFixed(2)} s, restarting`);
+    if (!this.audio.paused) this.audio.currentTime = m;      // stalled while "playing": a seek in place re-primes it
+    this.audio.play().catch(() => {});
   }
 
   load(src) {
@@ -41,6 +61,7 @@ export class MasterClock {
   }
 
   pause() {
+    this.playing = false;               // first, so the watchdog never fights a real pause
     if (this.hasAudio) this.audio.pause();
     else this._silentBase = this.mediaTime;
     this.playing = false;
