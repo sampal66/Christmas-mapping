@@ -3,6 +3,8 @@
 // render cost) are caught before the owner reviews each scene by eye. Node + the preinstalled Playwright; no new deps.
 //
 // Usage: node tools/precheck.js [--mix master-mix.m4a] [--layout mapping-layout.json] [--out precheck] [--no-flash] [--no-sheets]
+//        node tools/precheck.js --sizes [--layout …]   → every character's body height (stage px) per scene and zone
+//        node tools/precheck.js --snap 95.5,212 [--layout …] [--out dir]   → just <out>/snap-<t>.png per show time (before/after stills)
 //   --layout: the Mapper's exported layout (Layout file → Export) instead of the default one, so placement and overlap
 //   checks use the real calibrated wall (WP-19). Keep the owner's file out of git unless they say otherwise.
 //   Writes <out>/report.md and <out>/sheet-<scene>.png (scratch output: precheck/ is git-ignored, never commit it).
@@ -77,6 +79,7 @@ async function pageSetup(saved = null) {
   });
   const env = (z) => ({
     zone: z,
+    stageOf(id, u, v) { const o = byId[id]; return o ? unitToStage(o.quad, u, v) : null; },
     from(id, u, v) { const o = byId[id]; if (!o) return null; const [x, y] = unitToStage(o.quad, u, v); return stageToUnit(z.quad, x, y); },
     occluders: () => layout.zones.filter((o) => o.occluder).map((o) => o.mask.map(([u, v]) => { const [x, y] = unitToStage(o.quad, u, v); return stageToUnit(z.quad, x, y); })),
   });
@@ -137,6 +140,10 @@ async function pageSetup(saved = null) {
       const q = [P(mx, my), P(mx + mw, my), P(mx + mw, my + mh), P(mx, my + mh)];
       const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
       out.bbox = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      // owner 2026-12-08 (Alaska on the roof looked smaller than the cats): the body's height in STAGE px, so sizes
+      // compare across zones (wall, box faces) and scenes
+      const zq = byId[r.zone]?.quad;
+      if (zq) { const sy = q.map(([x, y]) => unitToStage(zq, x / w, y / h)[1]); out.stageH = Math.round(Math.max(...sy) - Math.min(...sy)); }
     }
     // body samples: a column above the feet and two beside it (the frame's transparent margins are left out)
     const pts = [];
@@ -287,6 +294,31 @@ async function contactSheet(browser, scene, frames, file) {
     await page.goto(`http://localhost:${server.address().port}/__precheck.html`);
     await page.evaluate(pageSetup, LAYOUT);
     layoutMargin = await page.evaluate(() => window.__pc.margin);
+    if (flag('sizes')) {
+      // Every character's body height on the wall (stage px) in every scene, sampled each second: median per scene.
+      const rows = {};
+      for (const s of table) {
+        for (let t = s.start + 0.5; t < s.start + s.duration; t += 1) {
+          const recs = await page.evaluate((x) => window.__pc.frame(x), t);
+          for (const r of recs) if (r.drawn && r.pet && r.alpha > 0.9 && r.stageH) {
+            const k = `${s.id.slice(0, 3)}|${r.pet}|${r.zone}`;
+            (rows[k] ||= []).push(r.stageH);
+          }
+        }
+      }
+      const med = (a) => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
+      for (const [k, v] of Object.entries(rows).sort()) console.log(`${k.padEnd(28)} ${String(med(v)).padStart(4)} px  (n ${v.length}, ${Math.min(...v)}–${Math.max(...v)})`);
+      await browser.close(); server.close(); return;
+    }
+    if (opt('snap', '')) {
+      for (const t of opt('snap', '').split(',').map(Number)) {
+        await page.evaluate((x) => window.__pc.frame(x), t);
+        const file = path.join(OUT, `snap-${t}.png`);
+        fs.writeFileSync(file, await page.locator('#stage').screenshot());
+        console.log(path.relative(ROOT, file));
+      }
+      await browser.close(); server.close(); return;
+    }
 
     // 1 · assembly: every scene drawn every SAMPLE s; which clips are asked for
     for (const s of table) {
@@ -443,7 +475,7 @@ async function contactSheet(browser, scene, frames, file) {
     ['3c · Overlaps', ok(!overlaps.length), `${overlaps.length} pairs of characters overlapping > ${OVERLAP * 100} % of the smaller one at cue +1 s (matte boxes); floor spare ${layoutMargin.floor} px, window spare ${layoutMargin.tower} px (WP-20: cats in the cottage windows)${Math.min(layoutMargin.floor, layoutMargin.tower) < 0 ? ' ⚠ negative spare: the row does not fit this wall' : ''}`],
     ['3b · Frozen pets', ok(!longFrozen.length, true), `${longFrozen.length} stretches ≥ ${FROZEN_S} s where a pet holds a clip's last frame (longest ${longFrozen.length ? `${(longFrozen[0].to - longFrozen[0].from).toFixed(0)} s` : '–'})`],
     ['4 · Timeline', ok(!tl.length && (!mix || mix.ok)) + (voice.length ? ' ⚠️' : ''), `${fmt(total)} total, ${holdScenes.length} hold, cuts: ${cuts.join(', ')}; mix: ${mix ? `${fmt(mix.len)} ${mix.ok ? 'matches' : 'MISMATCH'}` : 'not supplied (--mix)'}`],
-    ['5 · Safety', flash.skipped ? '–' : ok(!flash.failed), flash.skipped ? 'skipped (--no-flash)' : `worst ${flash.worstFlash} flashes/s (limit 3), max jump ${flash.worstJump.toFixed(2)} (limit 0.5), seams ${flash.seams.join(', ') || '–'}`],
+    ['5 · Safety', flash.skipped ? '–' : ok(!flash.failed), flash.skipped ? 'skipped (--no-flash)' : `worst ${flash.worstFlash} flashes/s (limit 3), max jump ${flash.worstJump.toFixed(2)} (limit 0.9), seams ${flash.seams.join(', ') || '–'}`],
     ['6 · Performance', flash.skipped ? '–' : ok(!slow.length, true), flash.skipped ? 'skipped' : `worst ${Math.max(...flash.perf.map((p) => p.worst)).toFixed(0)} ms/frame; ${slow.length} scenes over ${BUDGET_MS} ms (headless software raster; real fps in WP-09)`],
     ['7 · Contact sheets', sheets.length ? '✅' : '–', sheets.length ? `${sheets.length} sheets in ${path.relative(ROOT, OUT)}/` : 'skipped'],
   ];

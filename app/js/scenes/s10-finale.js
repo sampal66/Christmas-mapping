@@ -12,7 +12,7 @@ import { BEATMAPS } from './beatmaps.js';
 import { FAMILY_PORTRAIT } from './family-portrait.js';
 import { drawClip, preloadClips } from '../fx/clips.js';
 import { skyBase, stripSnow, from, beatClock, boxFace, BOX_ZONES } from './common.js';
-import { stageLayout, stagePets, drawPets, drawGuest, preloadTracks, act, talk, PETS, aspectFix } from './stage.js';
+import { stageLayout, stagePets, drawPets, preloadTracks, act, talk, PETS, aspectFix } from './stage.js';
 import { curtains, curtainOpen } from '../fx/curtains.js';
 import { PERF } from '../perf.js';
 
@@ -43,7 +43,8 @@ const FIREWORKS = [];
 {
   const f0 = B.at(C.at('fireworks')).n + 2, fEnd = B.at(C.at('wave') - 2).n;
   const span = fEnd - f0;
-  const TYPES = ['peony', 'chrysanthemum', 'ring', 'double', 'crossette', 'glitter'];
+  // Owner (2026-12-08): no ring (circle) shells; the heart stays. More real shapes: REVIEW-2026-12-08.md B5.
+  const TYPES = ['peony', 'chrysanthemum', 'double', 'crossette', 'glitter'];
   const shell = (n, i, o = {}) => {
     const left = o.left ?? rand(i + 0.1) < 0.25;
     const type = o.type ?? TYPES[i % TYPES.length];
@@ -55,7 +56,7 @@ const FIREWORKS = [];
       color: o.color ?? SHOW_HUES[i % SHOW_HUES.length],
       radius: o.radius ?? 0.14 + rand(i + 0.5) * 0.08,
       type,
-      tilt: 1.0 + rand(i + 0.6) * 0.45,                 // ring seen as a tilted ellipse, never edge-on
+      tilt: 1.0 + rand(i + 0.6) * 0.45,
       color2: o.color2 ?? (type === 'glitter' ? 'gold' : i % 4 === 3 ? 'candle' : 'snow'),
       count: o.count ?? (type === 'chrysanthemum' ? 70 : 90),
       ...(type === 'willow' && !o.color ? { color: 'gold', color2: 'candle' } : {}),
@@ -64,7 +65,7 @@ const FIREWORKS = [];
   let i = 0;
   for (let n = f0; n < fEnd - 2 * B.perBar; n++) {
     const k = (n - f0) / span, down = (n % B.perBar) === 0, beat = n % B.perBar;
-    if (k < 0.25) { if (n % 2 === 0) shell(n, i++, { radius: (down ? 0.2 : 0.14) + rand(i) * 0.06, type: ['peony', 'chrysanthemum', 'ring'][i % 3] }); }
+    if (k < 0.25) { if (n % 2 === 0) shell(n, i++, { radius: (down ? 0.2 : 0.14) + rand(i) * 0.06, type: ['peony', 'chrysanthemum', 'double'][i % 3] }); }
     else if (k < 0.5) {                                                  // pairs
       if (down) { shell(n, i++, { left: true, radius: 0.18 }); shell(n, i++, { left: false, radius: 0.24 }); }
       else if (beat === 2) shell(n, i++);
@@ -136,10 +137,7 @@ const NIGHT_AT = 0.3, NIGHT_LEN = 5.5;   // goodnight pass: s after `title`, s l
 // stage while Orion says s10-orion-01 (wave +8, 4.5 s: his arc pays off with the pets there, WP-12 R4 / F1), then
 // leaves (rising star / snow gust) as the family portrait starts forming.
 const PETS_OUT = C.at('wave') + 12.6;
-// WP-14b: a small rabbit in a blue jacket (after Beatrix Potter, 1902; never named on screen) waves with them from
-// the gift tower between the cats, after the pets' staggered waves, then leaves before his wave clip
-// would freeze on its last frame.
-const RABBIT = 's10-rabbit-wave', RABBIT_AT = C.at('wave') + 1.2, RABBIT_OUT = RABBIT_AT + 5.4;
+// The small rabbit guest was removed (owner, 2026-12-08: the bunny didn't match the story); its clip stays committed.
 const PETS_GONE = PETS_OUT + 3.5;        // last pet's dissolve + rising sparkles done
 // After the 5 s wave each pet breathes on its idle loop (never a held last frame); Orion talks on his line.
 const WAVES = Object.fromEntries(PETS.map((p, i) => [p, [act(`s10-${p}-wave`, C.at('wave') + 0.3 * i, C.at('wave') + 0.3 * i + 5)]]));
@@ -152,7 +150,11 @@ WAVES.orion.push(talk('orion', C.at('wave') + 8, 4.5));                         
  */
 function sleigh(ctx, w, h, path, k, age, alpha, { id = SWOOP, scale = 1, edge = 0.06 } = {}) {
   const [x0, y0] = path(Math.max(0, k - 0.01)), [x1, y1] = path(Math.min(1, k + 0.01));
-  const [x, y] = path(k);
+  const [x, py] = path(k);
+  // Owner (2026-12-08): Santa's head was cut off at the top of the wall on the close pass. Keep the whole clip frame
+  // (plus 3 % for the tilt) inside the zone, whatever the arc or scale.
+  const [f0, a0] = SANTA[id];
+  const y = Math.max(py, h * (SLEIGH_H * scale * f0 * a0[1] + 0.03));
   const fade = clamp(Math.min(k / edge, (1 - k) / edge));
   const tilt = clamp(Math.atan2(y1 - y0, x1 - x0), -0.3, 0.3) * 0.6;
   const draw = (cid, loop) => {
@@ -171,7 +173,7 @@ export default {
   // Live-moment fallback (TREATMENT §05): show the projected star if the real one isn't on the tree.
   options: { projectedStar: false },
   zones: ['wall', 'rightStrip', 'backdrop', 'stage', ...BOX_ZONES, 'tree', 'star'],
-  enter() { loadFonts(); sequence(); preloadClips([SLEIGH, SWOOP, GOODNIGHT, RABBIT]); preloadTracks(WAVES); },
+  enter() { loadFonts(); sequence(); preloadClips([SLEIGH, SWOOP, GOODNIGHT]); preloadTracks(WAVES); },
   draw(zoneId, ctx, w, h, t, local, env) {
     const A = 1 - easeInOutSine(C.prog(local, 'out', duration));
     const fw = C.env(local, 'fireworks', 'wave', 2, 3);
@@ -191,7 +193,7 @@ export default {
         // Santa's sleigh (WP-04b clip, an in-place flying loop) arcs across the sky, a sparkle trail behind it.
         const sp = C.prog(local, 'sleigh', { after: 9 });
         if (sp > 0 && sp < 1) {
-          const path = (k) => [(-0.05 + k * 1.1) * w, (0.42 - Math.sin(k * Math.PI) * 0.3) * h];
+          const path = (k) => [(-0.05 + k * 1.1) * w, (0.44 - Math.sin(k * Math.PI) * 0.23) * h];
           // the close pass: the sleigh swells as it comes nearest, mid-sky
           sleigh(ctx, w, h, path, sp, local - C.at('sleigh'), A, { scale: 1.25 + 0.45 * Math.sin(sp * Math.PI) });
           for (let j = 0; j < 26; j++) {
@@ -207,7 +209,6 @@ export default {
         if (local > C.at('wave') - 2.5 && local < PETS_GONE) {
           const L = stageLayout(env, w, h);
           drawPets(ctx, L, WAVES, local, { inAt: C.at('wave') - 2.2, outAt: PETS_OUT, via: { alaska: ['twinkle', 'rise'] } });   // WP-22
-          drawGuest(ctx, L, 'rabbit', RABBIT, local, { ...L.guest, flip: true, inAt: C.at('wave') - 2.2, outAt: RABBIT_OUT, at: RABBIT_AT });
         }
         // The family portrait: forms out of the swarm, holds still facing the room, flies back for the greeting.
         const famAt = C.at('family-constellation'), pEnd = C.at('title') + PORTRAIT_OUT - famAt;
@@ -237,7 +238,7 @@ export default {
         // Santa's goodnight (WP-14a): one slow pass over the tree, left of the greeting, waving once.
         const gk = (local - C.at('title') - NIGHT_AT) / NIGHT_LEN;
         if (gk > 0 && gk < 1) {
-          const night = (k) => [(0.06 + k * 0.42) * w, (0.13 - Math.sin(k * Math.PI) * 0.06) * h];
+          const night = (k) => [(0.06 + k * 0.42) * w, (0.17 - Math.sin(k * Math.PI) * 0.04) * h];
           sleigh(ctx, w, h, night, gk, local - C.at('title') - NIGHT_AT, A, { id: GOODNIGHT, edge: 0.15 });
         }
         break;
@@ -268,11 +269,10 @@ export default {
           const age = (B.at(local).barPhase + 0.5) % 1;
           wrapSweep(ctx, w, h, local, { p: f.top ? -0.3 + age * 2.6 : 2.3 - age * 2.6, face: f.face, color: f.top ? 'rose' : 'gold', alpha: 0.55 * A * fwOn * (1 - wv) });
         }
-        // WP-20: the cottage opens for the wave: the cats in their windows, the rabbit in the door.
+        // WP-20: the cottage opens for the wave: the cats in their windows.
         cottageFace(ctx, w, h, t, { box: f.box, face: f.face, alpha: A * wv, stage: true });
         if (wv > 0) {
           const SL = stagePets(zoneId, ctx, w, h, t, env, WAVES, local, { inAt: C.at('wave') - 2.2, outAt: PETS_OUT, alpha: A * wv });
-          if (SL) drawGuest(ctx, SL, 'rabbit', RABBIT, local, { ...SL.guest, here: zoneId, flip: true, inAt: C.at('wave') - 2.2, outAt: RABBIT_OUT, at: RABBIT_AT });
           SL?.frames();
         }
         break;

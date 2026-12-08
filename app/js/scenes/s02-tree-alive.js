@@ -1,26 +1,61 @@
-// s02 · El árbol cobra vida (1:30). The tree is the light-show star: a turning 3D mega-tree of light points running
-// pro light-show patterns on the beat (rings, candy-cane bars, shockwaves, helix, meteors, galaxy, plasma), ornament
-// pops, and the star glowing gold at the climax. Soft colour echo on the wall (TREATMENT §04).
-import { cueSheet, beatGrid, megaTree, ornamentPops, starHalo, projectedStar, additive, easeInOutSine } from '../fx/index.js';
-import { SHOW_HUES, mix } from '../palette.js';
+// s02 · El árbol cobra vida (1:30). The opening light show: a turning 3D mega-tree of light points, with the gift
+// boxes, the wall and the right strip playing as one rig with it (owner 2026-12-06: "the opening looks slow and
+// static"). The tree changes look every 2 bars after the drop (every bar in the second build), each change landing
+// with a wipe up the tree, a ripple across the wall and a colour hit on the boxes; a whole-room hit on the first
+// peak; a blackout before the climax, then everything rushes into the star and it bursts gold.
+// Flash rule (owner override 2026-12-06, DESIGN_SYSTEM §06): full-brightness hits and blackouts are allowed here;
+// still at most 3 flashes per second.
+import { cueSheet, beatGrid, megaTree, ornamentPops, starHalo, projectedStar, additive, easeInOutSine, boxFaces,
+  wrapSweep, sparkleBurst, clamp, rand } from '../fx/index.js';
+import { SHOW_HUES, mix, rgba } from '../palette.js';
 import { BEATMAPS } from './beatmaps.js';
-import { skyBase, from, beatClock } from './common.js';
+import { skyBase, from, beatClock, boxFace, BOX_ZONES } from './common.js';
 import { stripSparkleDrift, pixelAspect } from '../fx/strip.js';
 
 const cues = [
   { t: 0, name: 'build' },
-  { t: 17.9, name: 'drop' },        // first full-band peak (0:18)
-  { t: 35.9, name: 'spiral' },      // second build after the quiet verse
-  { t: 51.3, name: 'cut' },         // just before the climax (cut list: skips ≈0:35)
-  { t: 55.7, name: 'star-glow' },   // loudest bar of the excerpt (0:56)
+  { t: 17.9, name: 'drop' },        // first full-band peak (0:18): whole-room hit
+  { t: 35.9, name: 'spiral' },      // second build after the quiet verse: looks change every bar
+  { t: 51.3, name: 'cut' },         // just before the climax (cut list: skips ≈0:35): blackout, then the rush
+  { t: 55.7, name: 'star-glow' },   // loudest bar of the excerpt (0:56): the star bursts gold
   { t: 79.6, name: 'out' },         // section ends at 1:22; the mix fades here
-
 ];
 // Real beat map (Carol of the Bells, USAF Band of the Rockies, ≈130 bpm 3/4): scenes/beatmaps.js.
 const beats = { bpm: 130, ...BEATMAPS['s02-tree-alive'] };
 const B = beatGrid(beats);
 const C = cueSheet(cues, B);
 const duration = 84;
+const D = C.at('drop'), S = C.at('spiral'), CU = C.at('cut'), G = C.at('star-glow');
+const RUSH = 2.6;                                   // the rush into the star: the last seconds of the cut
+const barOf = (t) => B.at(t + 0.01).bar;
+const BAR_D = barOf(D), BAR_S = barOf(S), BAR_G = barOf(G);
+
+// The tree's looks, one per change. Each also gives the boxes (box) and the wall their colours.
+const LOOKS = [
+  { pattern: 'bars', params: { count: 6, twist: 0.45, speed: 0.9 }, colors: ['cranberry', 'snow', 'pine', 'snow'], box: ['cranberry', 'pine'] },
+  { pattern: 'rings', params: { count: 4, speed: -0.9, width: 0.22 }, colors: ['gold', 'cranberry', 'pine', 'ice'], box: ['gold', 'cranberry'] },
+  { pattern: 'helix', params: { count: 3, turns: 2.5, speed: 0.8, width: 0.16 }, colors: ['rose', 'gold', 'ice', 'pine', 'plum', 'cranberry'], box: ['rose', 'plum'] },
+  { pattern: 'galaxy', params: { count: 3, twist: 2.4, speed: 0.7 }, colors: ['plum', 'ice', 'gold'], box: ['plum', 'ice'] },
+  { pattern: 'meteors', params: { count: 30, speed: 1.6, tail: 0.5 }, colors: ['ice', 'snow', 'gold'], box: ['ice', 'gold'] },
+  { pattern: 'plasma', colors: ['pine', 'cranberry', 'gold', 'snow'], box: ['pine', 'gold'] },
+];
+/** The look running at `local` (show sections only): { look, prev, t0 (its start), x (cross-fade 0..1), age, first }. */
+function lookAt(local) {
+  if (local < D || local >= CU) return null;
+  const bar = barOf(local);
+  const pair = Math.floor((Math.min(bar, BAR_S) - BAR_D) / 2);
+  const i = bar < BAR_S ? pair : Math.floor((BAR_S - BAR_D) / 2) + (bar - BAR_S);
+  const startBar = bar < BAR_S ? BAR_D + 2 * pair : bar;
+  const t0 = Math.max(D, B.time(startBar * B.perBar));
+  return { look: LOOKS[i % LOOKS.length], prev: LOOKS[(i + LOOKS.length - 1) % LOOKS.length], t0,
+    x: clamp((local - t0) / 0.25), age: local - t0, first: t0 <= D + 0.1 };
+}
+/** A hit: instant rise, then a decay over `len` s (one flash). */
+const hit = (local, t0, len = 0.9) => (local < t0 || local > t0 + len ? 0 : (1 - (local - t0) / len) ** 2);
+/** 1 in the show, down to 0.08 in the blackout that opens the cut (lifted again by the rush and the burst). */
+const blackout = (local) => (local < CU || local >= G ? 1 : 1 - 0.92 * clamp((local - CU) / 0.35));
+const rushQ = (local) => clamp((local - (G - RUSH)) / RUSH);
+const BOX_COLORS = { box1: ['plum', 'rose'], box2: ['cranberry', 'gold'] };
 
 export default {
   id: 's02-tree-alive',
@@ -28,76 +63,150 @@ export default {
   duration,
   cues,
   beats,
-  zones: ['tree', 'star', 'wall', 'rightStrip'],
+  zones: ['tree', 'star', 'wall', 'rightStrip', ...BOX_ZONES],
   draw(zoneId, ctx, w, h, t, local, env) {
     const A = 1 - easeInOutSine(C.prog(local, 'out', duration));
     const build = C.prog(local, 'build', 'drop');
     const drop = C.prog(local, 'drop', { after: 1.5 });
-    const glow = B.steps(local, C.at('star-glow'), 9);
+    const glow = B.steps(local, G, 9);
     const { bt, soft, pulse, bar } = beatClock(B, t - local, local);
+    const L = lookAt(local);
+    const dark = blackout(local), rq = rushQ(local);
+    const hitD = hit(local, D, 1.1), hitG = hit(local, G, 1.4);
+    const change = L && !L.first ? hit(local, L.t0, 0.7) : 0;     // each look change lands on a downbeat
     if (zoneId === 'tree') {
-      // The tree as a turning 3D mega-tree of light points. Sections cross-fade over ~1.5 s:
-      //   build: twinkle + slow rising rings · drop: candy-cane bars spinning, a shockwave from the tip every bar
-      //   spiral: rainbow helix + falling meteors · cut: galaxy swirl · star-glow: flowing gold plasma + sparkle
-      const sec = (a2, b2) => C.env(local, a2, b2, 1.5, 1.5);
-      const spin = (bt - (t - local)) * (local < C.at('drop') ? 0.25 : 0.55);   // the tree turns, faster after the drop
       const lt = bt - (t - local);
+      const spin = lt * (local < D ? 0.3 : local < S ? 0.7 : 0.9);
+      const barsLen = 2 * B.perBar * B.beatLen;
       const layers = [
-        { pattern: 'twinkle', colors: ['gold', 'snow', 'ice'], alpha: (0.35 + 0.5 * build) * (1 - 0.7 * drop) + 0.5 * glow },
-        { pattern: 'rings', params: { count: 3, speed: -0.25, width: 0.25 }, colors: ['gold', 'cranberry', 'pine', 'ice'], alpha: build * sec('build', 'drop') * (0.85 + 0.15 * pulse) },
-        { pattern: 'bars', params: { count: 6, twist: 0.45, speed: 0.5 }, colors: ['cranberry', 'snow', 'pine', 'snow'], alpha: sec('drop', 'spiral') * (0.85 + 0.15 * pulse) },
-        { pattern: 'helix', params: { count: 3, turns: 2.5, speed: 0.35, width: 0.16 }, colors: ['gold', 'rose', 'ice', 'pine', 'plum', 'cranberry'], alpha: sec('spiral', 'star-glow') * (0.85 + 0.15 * pulse) },
-        { pattern: 'meteors', params: { count: 16, speed: 0.9 }, colors: ['snow', 'ice'], alpha: 0.7 * sec('spiral', 'cut') },
-        { pattern: 'galaxy', params: { count: 3, twist: 2.4, speed: 0.35 }, colors: ['plum', 'ice', 'gold'], alpha: sec('cut', 'star-glow') },
+        // build: twinkle + rising rings, brighter bar by bar; strands climb through the last 2 bars into the drop
+        { pattern: 'twinkle', colors: ['gold', 'snow', 'ice'], alpha: local < D ? 0.4 + 0.5 * build : 0.4 * dark + 0.45 * glow },
+        { pattern: 'rings', params: { count: 3, speed: -0.45, width: 0.25 }, colors: ['gold', 'cranberry', 'pine', 'ice'], alpha: local < D ? (0.25 + 0.75 * build) * (0.75 + 0.25 * bar) : 0 },
+        { pattern: 'climb', t: local, params: { t0: D - barsLen, dur: barsLen, count: 3, turns: 2.4 }, colors: ['gold', 'snow', 'rose'], alpha: local < D + 0.6 ? 1 : 0 },
+        // the drop: the whole tree hits full white, a gold shockwave from the tip, then the first look takes over
+        { pattern: 'fill', colors: ['snow'], alpha: hitD },
+        { pattern: 'shockwave', t: local, params: { t0: D, u0: 0, k0: 0, speed: 0.9, width: 0.09, life: 1.6 }, colors: ['gold'], alpha: 1 },
+        // the climax: strands rush up into the star, the tree goes full gold, then flowing gold plasma
+        { pattern: 'climb', t: local, params: { t0: G - RUSH, dur: RUSH, count: 4, turns: 2.2, tail: 0.6 }, colors: ['gold', 'candle', 'snow'], alpha: local > G - RUSH && local < G + 0.8 ? 1 : 0 },
+        { pattern: 'fill', colors: ['gold'], alpha: hitG },
         { pattern: 'plasma', colors: ['gold', 'candle', 'gold', 'snow'], alpha: glow * (0.75 + 0.25 * bar) },
+        { pattern: 'tipFire', params: { reach: 0.3 }, colors: ['gold', 'candle'], alpha: Math.max(rq * 0.9, glow * 0.8) },
       ];
-      // A shockwave from the tip on every downbeat during the drop (pattern time = scene time, so it lands on the bar).
-      if (local >= C.at('drop') && local < C.at('spiral') + 2) {
-        const { bar: barN } = B.at(local);
-        for (let j = Math.max(B.at(C.at('drop')).bar, barN - 1); j <= barN; j++) {
-          layers.push({ pattern: 'shockwave', t: local, params: { t0: B.time(j * B.perBar), u0: 0, k0: 0, speed: 0.75, width: 0.07, life: 2 }, colors: ['gold'], alpha: sec('drop', 'spiral') });
+      if (L) {
+        // the running look (cross-fades from the last one in 0.25 s), punchier on the downbeat; a wipe up the tree
+        // and a shockwave from the tip on every change
+        const k = dark * (0.75 + 0.25 * bar) * (0.9 + 0.1 * pulse);
+        layers.push({ ...L.look, alpha: k * L.x });
+        if (!L.first) {
+          if (L.x < 1) layers.push({ ...L.prev, alpha: k * (1 - L.x) });
+          layers.push({ pattern: 'wipe', t: local, params: { t0: L.t0, dur: 0.45 }, colors: [L.look.colors[0]], alpha: 0.7 * (1 - clamp(L.age / 0.9)) });
+          layers.push({ pattern: 'shockwave', t: local, params: { t0: L.t0, u0: 0, k0: 0, speed: 0.9, width: 0.07, life: 1.6 }, colors: ['snow'], alpha: 0.8 });
         }
       }
-      // WP-17: the arc. Builds climb to the tip (spiral strands, 3.5–4 s, ending on the downbeat), the drop wipes
-      // colour up from the base, the tip catches gold fire on the big moments, and the quiet verse beats like a heart.
-      const D = C.at('drop'), S = C.at('spiral'), G = C.at('star-glow');
-      layers.push(
-        { pattern: 'climb', t: local, params: { t0: D - 4, dur: 4, count: 2, turns: 2.2 }, colors: ['gold', 'snow'], alpha: 1 },
-        { pattern: 'wipe', t: local, params: { t0: D, dur: 1.2 }, colors: ['cranberry'], alpha: 0.8 * (1 - C.prog(local, D + 0.8, D + 3.5)) },
-        { pattern: 'heartbeat', t: local, params: { period: B.beatLen * B.perBar, floor: 0.15 }, colors: ['rose', 'cranberry'], alpha: 0.5 * C.env(local, S - 10, S - 4, 2, 1.5) },
-        { pattern: 'climb', t: local, params: { t0: S - 3.5, dur: 3.5, count: 3, turns: 2.6 }, colors: ['ice', 'snow', 'gold'], alpha: 1 },
-        { pattern: 'climb', t: local, params: { t0: G - 4, dur: 4, count: 4, turns: 3 }, colors: ['gold', 'candle'], alpha: 1 },
-        { pattern: 'tipFire', params: { reach: 0.3 }, colors: ['gold', 'candle'], alpha: Math.max(C.env(local, D, D + 4, 0.3, 2), C.env(local, S, S + 3, 0.3, 2), 0.9 * glow) * (0.85 + 0.15 * bar) },
-      );
-      megaTree(ctx, w, h, lt, { layers, spin, alpha: A, mask: env?.zone?.mask, gain: 0.35 });
-      if (local >= C.at('drop')) {
-        ornamentPops(ctx, w, h, local, { grid: B, from: C.at('drop'), every: 2, perBeat: 1, alpha: 0.7 * A * drop * (1 - 0.6 * glow) });
+      // after the star's burst: a ring down the tree every 2 bars
+      if (local >= G) {
+        const t0 = B.time((BAR_G + 2 * Math.floor((barOf(local) - BAR_G) / 2)) * B.perBar);
+        layers.push({ pattern: 'shockwave', t: local, params: { t0, u0: 0, k0: 0, speed: 0.7, width: 0.08, life: 2 }, colors: ['snow'], alpha: 0.6 });
       }
+      megaTree(ctx, w, h, lt, { layers, spin, alpha: A, mask: env?.zone?.mask, gain: 0.35, size: 1.1 });
+      if (L) ornamentPops(ctx, w, h, local, { grid: B, from: D, every: 2, perBeat: 1, alpha: 0.7 * A * drop });
     } else if (zoneId === 'star') {
-      projectedStar(ctx, w, h, bt, { alpha: A * (0.4 + 0.2 * drop + 0.4 * glow) * (0.85 + 0.15 * pulse), spin: 1 });
-      starHalo(ctx, w, h, t, { intensity: A * glow * (0.75 + 0.25 * bar), pulse: 0, size: 0.5 });
+      const before = local < G ? (0.4 + 0.2 * drop) * dark : 0;
+      projectedStar(ctx, w, h, bt, { alpha: A * Math.min(1, Math.max(0.15, before + 0.8 * rq + glow)) * (0.85 + 0.15 * pulse), spin: 1 + 3 * rq });
+      starHalo(ctx, w, h, t, { intensity: A * Math.max(glow * (0.75 + 0.25 * bar), 0.6 * rq, hitG), pulse: 0, size: 0.5 + 0.3 * hitG });
+      sparkleBurst(ctx, w, h, local, { t0: G, x: 0.5, y: 0.5, count: 60, colors: ['gold', 'candle', 'snow'], spread: 0.6, duration: 2.2, alpha: A });
     } else if (zoneId === 'rightStrip') {
-      // WP-13a: sparkles drift slowly up round the corner, brighter after the drop, gold at the star's glow.
       skyBase(zoneId, ctx, w, h, soft);
-      stripSparkleDrift(ctx, w, h, bt, { alpha: A * (0.45 + 0.3 * drop + 0.25 * glow) * (0.9 + 0.1 * bar),
-        colors: glow > 0.5 ? ['gold', 'candle', 'snow'] : ['gold', 'snow', 'ice'], k: pixelAspect(env, w, h) });
+      const col = L ? L.look.colors[0] : 'gold';
+      stripSparkleDrift(ctx, w, h, bt, { alpha: A * (0.45 + 0.4 * drop * dark + 0.25 * glow) * (0.9 + 0.1 * bar),
+        colors: glow > 0.5 ? ['gold', 'candle', 'snow'] : L ? [col, 'snow', 'gold'] : ['gold', 'snow', 'ice'], k: pixelAspect(env, w, h) });
+      roomHit(ctx, w, h, A, hitD, hitG, change, col);
     } else if (zoneId === 'wall') {
       skyBase(zoneId, ctx, w, h, soft);
-      // Soft coloured echo round the tree (the tree zone itself sits on top and blacks out the middle).
       const [x, y] = from(env, 'tree', 0.5, 0.6, [0.3, 0.6]);
-      // During the drop the echo cross-fades through the show hues; otherwise it stays gold.
-      const sweep = local >= C.at('drop') && glow === 0;
-      // one hue per bar, cross-fading in a surge on the downbeat
-      const { bar: barN, barPhase } = B.at(local);
-      const i = barN, f = Math.min(1, barPhase * 3) ** 0.5;
-      const R = Math.min(w, h) * 0.55;
-      // A radial gradient over just its bounding box: much cheaper than scaling a sprite up this far.
-      const [ca, cb, k2] = sweep ? [SHOW_HUES[i % SHOW_HUES.length], SHOW_HUES[(i + 1) % SHOW_HUES.length], f] : ['gold', 'gold', 0];
       const cx = x * w, cy = y * h;
+      // Coloured echo round the tree: one show hue per bar after the drop (much stronger now), gold at the glow.
+      const { bar: barN, barPhase } = B.at(local);
+      const sweep = local >= D && glow === 0;
+      const f = Math.min(1, barPhase * 3) ** 0.5;
+      const [ca, cb, k2] = sweep ? [SHOW_HUES[barN % SHOW_HUES.length], SHOW_HUES[(barN + 1) % SHOW_HUES.length], f] : ['gold', 'gold', 0];
+      const R = Math.min(w, h) * (0.55 + 0.25 * drop * dark);
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
       g.addColorStop(0, mix(ca, cb, k2, 0.9));
       g.addColorStop(1, mix(ca, cb, k2, 0));
-      additive(ctx, A * (0.1 + 0.12 * drop + 0.1 * glow) * (0.8 + 0.2 * bar), () => { ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2); });
+      additive(ctx, A * (0.12 + 0.12 * build + 0.2 * drop * dark + 0.15 * glow) * (0.7 + 0.3 * bar), () => { ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, R * 2, R * 2); });
+      // a ripple across the wall from the tree on the drop and on every look change
+      ripple(ctx, w, h, cx, cy, local - D, 'gold', A * 1.2);
+      if (L && !L.first) ripple(ctx, w, h, cx, cy, L.age, L.look.colors[0], A);
+      // the rush: sparks from all over the wall fly into the star; then the star bursts over the wall
+      const [sx, sy] = from(env, 'star', 0.5, 0.5, [0.3, 0.2]);
+      if (rq > 0 && rq < 1) rush(ctx, w, h, sx * w, sy * h, rq, A);
+      sparkleBurst(ctx, w, h, local, { t0: G, x: sx, y: sy, count: 90, colors: ['gold', 'candle', 'snow'], spread: 0.55, gravity: 0.2, duration: 2.6, alpha: A });
+      ripple(ctx, w, h, sx * w, sy * h, local - G, 'gold', A * 1.4);
+      roomHit(ctx, w, h, A, hitD, hitG, change * 0.5, L ? L.look.colors[0] : 'gold', [sx * w, sy * h]);
+    } else {
+      const fc = boxFace(zoneId);
+      if (!fc) return;
+      // The boxes join the show: dim breathing cells in the build, then the running look's colours on the beat,
+      // light sweeping round the tower every bar, a colour hit on each look change, dark in the blackout, a glow
+      // climbing the tower in the rush, full gold at the star's burst.
+      const cols = L ? L.look.box : glow > 0 ? ['gold', 'candle'] : BOX_COLORS[fc.box];
+      boxFaces(ctx, w, h, local, { beats: B, colors: cols, grid: 2, face: fc.face, mode: glow > 0 || hitD > 0 ? 'all' : 'cells',
+        level: A * (local < D ? 0.2 + 0.45 * build : local < CU ? 0.85 : glow > 0 ? 0.8 + 0.2 * bar : 0.08),
+        seed: (fc.top ? 1 : 2) + (fc.face === 'side' ? 10 : 0) });
+      if (L || glow > 0) {
+        const per = (local < S && L ? 2 : 1) * B.perBar * B.beatLen;
+        const age = ((local - D) % per) / per;
+        wrapSweep(ctx, w, h, local, { p: fc.top ? -0.3 + age * 2.6 : 2.3 - age * 2.6, face: fc.face, color: fc.top ? 'snow' : 'gold', alpha: A * 0.8 });
+      }
+      if (rq > 0 && rq < 1) {
+        // bottom box first, then the top box: light climbs the tower towards the star
+        const q = clamp(rq * 2 - (fc.top ? 1 : 0)), yy = h * (1.2 - 1.5 * q);
+        const g = ctx.createLinearGradient(0, yy - h * 0.35, 0, yy + h * 0.2);
+        g.addColorStop(0, rgba('gold', 0)); g.addColorStop(0.6, rgba('candle', 0.9)); g.addColorStop(1, rgba('gold', 0));
+        additive(ctx, A * (fc.face === 'side' ? 0.7 : 1), () => { ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); });
+      }
+      roomHit(ctx, w, h, A * (fc.face === 'side' ? 0.75 : 1), hitD, hitG, change, cols[0]);
     }
   },
 };
+
+/** The whole-room hits: white-gold at the drop, gold at the star's burst (radial from `at`, else flat), a colour hit
+ *  on each look change. */
+function roomHit(ctx, w, h, A, hitD, hitG, change, color, at = null) {
+  const fillHit = (c, a) => additive(ctx, A * a, () => {
+    if (at) {
+      const g = ctx.createRadialGradient(at[0], at[1], 0, at[0], at[1], Math.hypot(w, h));
+      g.addColorStop(0, rgba(c, 1)); g.addColorStop(0.5, rgba(c, 0.5)); g.addColorStop(1, rgba(c, 0.15));
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = rgba(c, 0.85);
+    ctx.fillRect(0, 0, w, h);
+  });
+  if (hitD > 0) fillHit('candle', 0.75 * hitD);
+  if (hitG > 0) fillHit('gold', 0.8 * hitG);
+  if (change > 0) fillHit(color, 0.35 * change);
+}
+/** A ring of light spreading from (cx, cy) over 1.6 s, `age` s after it started. */
+function ripple(ctx, w, h, cx, cy, age, color, alpha) {
+  if (age < 0 || age > 1.6 || alpha <= 0) return;
+  const r = Math.hypot(w, h) * 0.75 * (age / 1.6) ** 0.7;
+  additive(ctx, alpha * (1 - age / 1.6) ** 1.5, () => {
+    ctx.beginPath(); ctx.arc(cx, cy, Math.max(1, r), 0, Math.PI * 2);
+    ctx.strokeStyle = rgba(color, 0.25); ctx.lineWidth = Math.min(w, h) * 0.09; ctx.stroke();
+    ctx.strokeStyle = rgba(color, 0.7); ctx.lineWidth = Math.min(w, h) * 0.025; ctx.stroke();
+  });
+}
+/** Sparks from all over the wall fly into the star (q 0..1 through the rush). */
+function rush(ctx, w, h, sx, sy, q, alpha) {
+  additive(ctx, alpha, () => {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 70; i++) {
+      const delay = rand(i + 0.2) * 0.35, k = clamp((q - delay) / (1 - delay));
+      if (k <= 0 || k >= 1) continue;
+      const e = k * k, x0 = rand(i) * w, y0 = rand(i + 0.5) * h, e0 = Math.max(0, e - 0.08);
+      ctx.strokeStyle = rgba(i % 3 ? 'gold' : 'snow', 0.6 * Math.sin(k * Math.PI));
+      ctx.lineWidth = Math.min(w, h) * (0.006 + 0.01 * k);
+      ctx.beginPath(); ctx.moveTo(x0 + (sx - x0) * e0, y0 + (sy - y0) * e0); ctx.lineTo(x0 + (sx - x0) * e, y0 + (sy - y0) * e); ctx.stroke();
+    }
+  });
+}

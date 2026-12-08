@@ -65,6 +65,19 @@ function load(id) {
 /** Starts loading clips ahead of time (call from a scene's enter()). */
 export function preloadClips(ids) { for (const id of ids) if (!clips.has(id)) load(id); }
 
+/**
+ * Loads clips one after another in the background (from the pre-show on), so no scene change has to fetch and decode
+ * a dozen videos at once: that burst at the s02 → s03 change is what stalled the music on the iPad. A clip a scene
+ * asks for first just loads out of turn. Resolves when all are ready or failed.
+ */
+export async function preloadInOrder(ids) {
+  for (const id of ids) {
+    const c = clips.get(id) || load(id);
+    const t0 = Date.now();
+    while (!c.ready && !c.failed && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 120));
+  }
+}
+
 // Test hook (tools/precheck.js): called on every drawClip() with what was asked for and, when drawn, where it landed
 // (the canvas transform at the anchor plus the drawn box). Null in the app, so it costs nothing on show night.
 let probe = null;

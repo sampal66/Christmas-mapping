@@ -6,13 +6,15 @@
 // the wall zone (it spans the whole stage), so they can arc over the tree and land anywhere left of the tower.
 import { cueSheet, beatGrid, megaTree, boxFaces, boxOpen, wrapSweep, footlights, sparkleBurst, twinkleStars, snowfall, glowStroke, additive, clamp, easeInOutSine, easeOutBack, rand,
   glowSprite, dot } from '../fx/index.js';
-import { TOYS, TOY_NAMES, drawToy, tossSpec, tossAt, petPeek, boxLid, poof } from '../fx/toys.js';
+import { TOYS, TOY_NAMES, drawToy, tossSpec, tossAt, petPeek, giftLid, poof } from '../fx/toys.js';
+import { unitToStage, stageToUnit } from '../homography.js';
+import { rgba } from '../palette.js';
 import { drawClip, EAR_FADE, preloadClips } from '../fx/clips.js';
 import { BEATMAPS } from './beatmaps.js';
 import { from, beatClock, boxFace, BOX_ZONES, skyBase } from './common.js';
 import { PERF } from '../perf.js';
 import { stripToyRain, pixelAspect } from '../fx/strip.js';
-import { drawPetClip, aspectFix, frameReach } from './stage.js';
+import { drawPetClip, aspectFix, frameReach, stageLayout } from './stage.js';
 
 const cues = [
   { t: 14.76, name: 'box1-open' },      // first burst: the full orchestra tumbles in
@@ -68,7 +70,12 @@ const CLIP_OF = { catEars: 's04-gandalf-ears', huskyTail: 's04-connor-tail', pom
 // Drawn height of each clip as a share of the wall height (the clips are cropped to the character).
 // frame width ÷ height of each peek clip (stacked alpha: video height / 2), to keep the whole frame on the wall
 const CLIP_AR = { 's04-gandalf-ears': 1.4, 's04-gandalf-pop': 1.63, 's04-connor-tail': 1.1, 's04-alaska-tail': 0.94, 's04-orion-ears': 1.55 };
-const CLIP_H = { 's04-gandalf-ears': 0.15, 's04-gandalf-pop': 0.159, 's04-connor-tail': 0.2, 's04-alaska-tail': 0.16, 's04-orion-ears': 0.14 };
+// Owner 2026-12-08: every pet the same size in every scene. These close-up clips used to be sized by eye (the cats
+// peeked out 3–4× too big, the dogs' tails ≈ 2×). Now each frame's height is in units of Connor's height H (the
+// story scenes' scale, stageLayout): the pet's height (PET_SIZE: Connor 1, Alaska 0.75, cats 0.5) × how big its head or
+// tail is in this clip against its full-body idle clip (measured on the frames, ear tip to ear tip / tail width).
+const CLIP_H = { 's04-gandalf-ears': 0.5 * 0.434, 's04-gandalf-pop': 0.5 * 0.434, 's04-connor-tail': 1 * 0.47, 's04-alaska-tail': 0.75 * 0.5,
+  's04-orion-ears': 0.5 * 0.31 };
 const PEEKS = [
   ['catEars', 'box1', 0.6, 5, 7.8], ['huskyTail', 'box2Side', 0.2, 9.2, 11.3], ['catEars', 'box1', 0.55, C.at('box1-open') - 1.7, C.at('box1-open') + 2.6, 's04-gandalf-pop'],
   ['pomTail', 'box1', 0.22, 18.5, 24.5], ['tabbyEars', 'box2Side', 0.22, 29, 35.5], ['huskyTail', 'box2Side', 0.2, 37, 42.5],
@@ -80,12 +87,20 @@ const LOOPS = new Set(['s04-connor-tail', 's04-alaska-tail']);
 // big box's top is hidden under the small box, and the box zones draw over the wall). The Nutcracker
 // (Hoffmann 1816) marches out at box2-open (the small box's lid pops with the big one's) and salutes, then sinks back in before his salute would
 // freeze; the Gingerbread Man (folk tale, 1875) hops out of the small box at the finale, waves and runs off to the
-// right (his clip ends empty). h: drawn height as a share of the wall height. toy: code sprite drawn while the clip
+// right (his clip ends empty). h: body height in units of Connor's height (a toy nutcracker ≈ 0.6 of a husky, the
+// cookie man smaller). toy: code sprite drawn while the clip
 // is missing (the Gingerbread Man has none: the toy rain carries on without him).
 const GUESTS = [
-  { id: 's04-nutcracker-march', zone: 'box1', u: 0.42, at: C.at('box2-open'), h: 0.17, until: 6.6, toy: 'nutcracker' },
-  { id: 's04-gingerbread-run', zone: 'box1', u: 0.35, at: C.at('finale'), h: 0.14, until: 5.1, toy: null },
+  { id: 's04-nutcracker-march', zone: 'box1', u: 0.42, at: C.at('box2-open'), h: 0.6, until: 6.6, toy: 'nutcracker' },
+  { id: 's04-gingerbread-run', zone: 'box1', u: 0.35, at: C.at('finale'), h: 0.42, until: 5.1, toy: null },
 ];
+
+function seamBurst(ctx, w, h, k, color, alpha) {
+  if (k <= 0.01) return;
+  const g = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+  g.addColorStop(0, rgba('snow', 0.95 * k)); g.addColorStop(0.12, rgba(color, 0.8 * k)); g.addColorStop(1, rgba(color, 0));
+  additive(ctx, alpha, () => { ctx.fillStyle = g; ctx.fillRect(0, 0, w, h * 0.45); });
+}
 
 function wobbleOf(local, box) {
   let v = 0;
@@ -174,48 +189,60 @@ function drawToys(ctx, w, h, local, env, pulse, alpha) {
  * could land as a loose quad above the box. Now it is built only from the real top edges, with the side matched to
  * whichever end of the front it shares, and skipped when a zone is missing.
  */
-function lidCorners(env, box, w, h) {
-  const px = (zone, u, v) => { const p = env?.from?.(zone, u, v); return p && [p[0] * w, p[1] * h]; };
-  const fl = px(box, 0, 0), fr = px(box, 1, 0);
-  if (!fl || !fr) return null;
-  const sl = px(`${box}Side`, 0, 0), sr = px(`${box}Side`, 1, 0);
-  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const width = d(fl, fr), near = width * 0.25;
-  if (sl && sr) {
-    // side on the left: its right top corner meets the front's left; on the right: its left meets the front's right
-    if (d(sr, fl) < near) return [sl, fl, fr];
-    if (d(sl, fr) < near) return [sr, fr, fl];
-  }
-  return [fl, fl, fr];                                    // front only: no side band
+// The lids (owner 2026-12-06: they looked odd). Only the small top box has one: the big box's top is under the small
+// box, so it bursts light from the seam instead (box zones). The lid is built in stage px and drawn on the wall AND
+// the right wall strip, so it runs on round the room corner the tower straddles instead of being cut there.
+function stageMap(env, w, h) {
+  const q = env?.zone?.quad;
+  if (!q || !env?.from) return null;
+  return {
+    S: (zone, u, v) => { const p = env.from(zone, u, v); return p && unitToStage(q, p[0], p[1]); },
+    Z: ([x, y]) => { const [u, v] = stageToUnit(q, x, y); return [u * w, v * h]; },
+  };
 }
+function lidCorners(M) {
+  const fl = M.S('box1', 0, 0), fr = M.S('box1', 1, 0);
+  if (!fl || !fr) return null;
+  const sl = M.S('box1Side', 0, 0), sr = M.S('box1Side', 1, 0);
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const near = d(fl, fr) * 0.25;
+  if (sl && sr) {
+    if (d(sr, fl) < near) return [sl, fl, fr];            // side on the left
+    if (d(sl, fr) < near) return [sr, fr, fl];            // side on the right
+  }
+  return [[fl[0], fl[1] - 1], fl, fr];
+}
+// Owner (2026-12-08): no lids in the box scenes; a replacement is being chosen (docs/work-packages/REVIEW-2026-12-08.md).
+// Kept behind a switch so the code is still there if a lid comes back.
+const SHOW_LID = false;
+function drawLid(ctx, w, h, local, env, alpha) {
+  if (!SHOW_LID) return;
+  const pop = lidLift(local, 'box1');
+  if (pop <= 0.01) return;
+  const M = stageMap(env, w, h), lid = M && lidCorners(M);
+  if (!lid) return;
+  const bl = M.S('box1', 0, 1), boxH = bl ? Math.hypot(bl[0] - lid[1][0], bl[1] - lid[1][1]) : 200;
+  const wob = wobbleOf(local, 'box1');
+  boxLidPop(ctx, M.Z, lid, boxH * (0.55 * pop + 0.05 * Math.abs(wob)), -0.07 * pop + 0.03 * wob, alpha);
+}
+function boxLidPop(ctx, Z, [A, B, Cc], lift, tilt, alpha) { giftLid(ctx, Z, A, B, Cc, lift, tilt, COLORS.box1[0], alpha); }
 
 /** Lids popping, ears and tails peeking: the pets are inside (wall zone, just above the box tops). */
 function drawPets(ctx, w, h, local, env, t, alpha) {
   const P = (zone, u, v, fb) => { const [x, y] = from(env, zone, u, v, fb); return [x * w, y * h]; };
-  for (const box of ['box2', 'box1']) {
-    const lid = lidCorners(env, box, w, h);
-    if (!lid) continue;
-    const wob = wobbleOf(local, box), pop = lidLift(local, box);
-    // WP-19: a smaller, straighter pop that stays on the wall: the old swing (0.16 h up, 0.28 rad) crossed the room
-    // corner beside the tower and was cut there (owner photo: "a purple/blue rectangle above the top box, clipped").
-    const lift = h * (0.09 * pop + 0.012 * Math.abs(wob));
-    const tilt = 0.1 * pop * (box === 'box1' ? -1 : 1) + 0.04 * wob;
-    const span = Math.hypot(lid[2][0] - lid[1][0], lid[2][1] - lid[1][1]);
-    const right = Math.max(lid[0][0], lid[1][0], lid[2][0]) + span * Math.abs(tilt) * 0.6, left = Math.min(lid[0][0], lid[1][0], lid[2][0]) - span * Math.abs(tilt) * 0.6;
-    const dx = right > w * 0.99 ? w * 0.99 - right : left < w * 0.01 ? w * 0.01 - left : 0;
-    const L = lid.map(([x, y]) => [x + dx * pop, y]);
-    boxLid(ctx, L[0], L[1], L[2], lift, tilt, COLORS[box][0], alpha);
-  }
+  const SL = stageLayout(env, w, h);                     // the story scenes' scale: same-size pets in every scene
+  drawLid(ctx, w, h, local, env, alpha);
   for (const [kind, zone, u, a, b, clipId = CLIP_OF[kind]] of PEEKS) {
     if (local < a - 0.2 || local > b + 0.4) continue;
     const box = zone.slice(0, 4);
     const duck = Math.min(1, Math.abs(wobbleOf(local, box)) * 1.5);       // they duck when the box jolts
     const up = clamp(Math.min((local - a) / 0.35, (b - local) / 0.3)) * (1 - 0.6 * duck);
     const [x0, y] = P(zone, u, 0, [0.85, 0.52]);
+    const ch = SL.H * SL.sizeAt(x0, y) * CLIP_H[clipId];
     // WP-19: the wall ends at the room corner, which the tower can straddle: keep the peek on the wall side of it
-    const x = Math.min(x0, w * 0.995 - h * CLIP_H[clipId] * (CLIP_AR[clipId] || 1.6) / 2);
-    if (peekClip(ctx, clipId, x, y, h * CLIP_H[clipId], up, local - a, alpha)) continue;
-    petPeek(ctx, kind, x, y, h * 0.11, up, t + u * 10, alpha);
+    const x = Math.min(x0, w * 0.995 - ch * (CLIP_AR[clipId] || 1.6) / 2);
+    if (peekClip(ctx, clipId, x, y, ch, up, local - a, alpha)) continue;
+    petPeek(ctx, kind, x, y, ch * 0.6, up, t + u * 10, alpha);
   }
 }
 
@@ -228,9 +255,10 @@ function drawGuests(ctx, w, h, local, env, alpha) {
     const up = clamp(Math.min(age / 0.4, (g.until + 0.4 - age) / 0.4));
     if (up <= 0.01) { drawClip(ctx, g.id, age, { alpha: 0 }); continue; }             // loads and seeks it early
     const [u, v] = from(env, g.zone, g.u, 0, [0.85, 0.6]);
+    const SL = stageLayout(env, w, h);
     // On the real wall (owner layout 2026-12-06) the small box sits at the wall zone's right edge, past the room corner:
     // keep the whole frame on the wall, as the peeks do (the Gingerbread Man's wide run frame included).
-    const hh = h * g.h, [rl, rr] = frameReach({ H: hh, k }, g.toy || 'guest', g.id);
+    const hh = SL.H * SL.sizeAt(u * w, v * h) * g.h, [rl, rr] = frameReach({ H: hh, k }, g.toy || 'guest', g.id);
     const x = Math.max(rl + w * 0.005, Math.min(u * w, w * 0.995 - rr)), y = v * h, dy = hh * (1 - easeOutBack(up)) * 1.05;
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, w, y); ctx.clip();
@@ -322,6 +350,8 @@ export default {
           wrapSweep(ctx, w, h, local, { p, face: f.face, color: f.top ? 'rose' : 'gold', alpha: A * build * (fin > 0 ? 0.4 : 0.7) });
         }
         boxOpen(ctx, w, h, bt, { open: (C.env(local, openCue, C.at(openCue) + 8, 0.6, 3) + 0.6 * fin) * (f.face === 'side' ? 0.7 : 1), color: COLORS[f.box][1], alpha: A * build });
+        // The big box can't lose its lid (the small box sits on it): its burst is light flooding out of the seam
+        if (!f.top) seamBurst(ctx, w, h, lidLift(local, 'box2'), COLORS.box2[1], A);
         ctx.restore();
         break;
       }
@@ -367,6 +397,7 @@ export default {
         const quiet = C.env(local, 'cut', 'finale', 1.5, 1.5);
         const level = clamp((local - C.at('box1-open')) / 4) * (0.65 + 0.35 * fin) * (1 - 0.6 * quiet);
         stripToyRain(ctx, w, h, soft, { alpha: A, level, k: pixelAspect(env, w, h) });
+        drawLid(ctx, w, h, local, env, A);              // the part of the lid past the room corner
         break;
       }
       case 'stage':

@@ -6,7 +6,7 @@ import { Timeline, fmtTime } from './timeline.js';
 import { scenes, holds, preshow, cutTime } from './scenes/index.js';
 import { skyBase, SKY_ZONES } from './scenes/common.js';
 import * as media from './media.js';
-import { clipsFrame } from './fx/clips.js';
+import { clipsFrame, preloadInOrder, CLIP_FILES } from './fx/clips.js';
 import { aspectOf, setZoneAspect } from './fx/util.js';
 import { IdleMusic } from './idle-music.js';
 import { makeDraggable } from './drag.js';
@@ -32,6 +32,10 @@ let offsets = loadOffsets();
 let modelBase = null;            // the survey model's layout, without hand corrections (built on first use)
 const baseLayout = () => (modelBase ||= defaultLayout());
 const t0 = performance.now();
+// Character clips load one by one from the pre-show on, in show order (pets and s03 first), so the s02 → s03 change
+// never has to fetch and decode a dozen videos at once (that burst stopped the music on the iPad).
+const sceneNo = (id) => (id.startsWith('pet-') ? 3 : Number(id.slice(1, 3)) || 99);
+setTimeout(() => preloadInOrder([...CLIP_FILES].sort((a, b) => sceneNo(a) - sceneNo(b))), 2000);
 
 // show state
 const clock = new MasterClock();
@@ -42,6 +46,7 @@ const idleMusic = new IdleMusic();
 window.__idleMusic = idleMusic;
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => idleMusic.unlock(), { capture: true });
 let holding = null;              // active hold point while looping
+let releaseAt = 0;               // performance.now() ms at which the active hold lets go (0 = not counting down)
 let syncTest = false;
 let syncBase = 0, lastBeep = -1;
 let uiTick = 0;
@@ -108,6 +113,8 @@ const setGroupPoint = (g, i, x, y) => { for (const [z, c] of g.pts[i]) z.quad[c]
 function sceneEnv(z) {
   return {
     zone: z,
+    // a zone point in stage px (the one shared frame: the cast's true size is set here, stageLayout)
+    stageOf(id, u, v) { const o = zoneById(id); return o && !o.hidden ? unitToStage(o.quad, u, v) : null; },
     from(id, u, v) {
       const o = zoneById(id);
       if (!o || o.hidden) return null;
@@ -294,6 +301,7 @@ function updateShow() {
   if (clock.playing) {
     // Once a hold is reached it stays active (looping) until Continue releases it.
     if (!holding) holding = timeline.holdAt(st);
+    if (holding && releaseAt && performance.now() >= releaseAt) { releaseHold(); st = clock.showTime; }
     if (holding && st >= holding.loop[1]) { clock.seek(holding.loop[0]); st = holding.loop[0]; }
     if (st >= timeline.duration) { stopShow(); return; }
   }
@@ -369,6 +377,7 @@ function frame(now) {
       maskPath(ctx, z); ctx.strokeStyle = z.color; ctx.lineWidth = 4; ctx.stroke();
     }
   }
+  if (mode === 'show' && started) clock.tick(now);           // restarts the music if the iPad stopped it on its own
   clipsFrame(mode === 'show' && started && clock.playing);   // character clips follow the show clock
   idleMusic.update(mode === 'show' && !started && !syncTest);
   if (perf.last) {
@@ -386,7 +395,7 @@ const $ = (id) => document.getElementById(id);
 
 function stopShow() {
   clock.pause(); clock.seek(0); timeline.reset();
-  started = false; holding = null; updateShowUI(0);
+  started = false; holding = null; releaseAt = 0; updateShowUI(0);
 }
 
 async function togglePlay() {
@@ -407,7 +416,7 @@ async function togglePlay() {
 
 function jumpTo(t) {
   timeline.reset(); timeline.releaseBefore(t);
-  clock.seek(t); started = true; holding = null;
+  clock.seek(t); started = true; holding = null; releaseAt = 0;
   updateShowUI(t);
 }
 
@@ -417,10 +426,18 @@ function jumpToCut() {
   if (c !== null && c > clock.showTime) jumpTo(c);
 }
 
+// Owner (2026-12-08): Continue gives 15 s to put the real star on the tree before the show moves on; the loop keeps
+// playing meanwhile and the panel counts down. A second tap goes on at once.
+const CONTINUE_GRACE = 15;
 function continueHold() {
   if (!holding) return;
+  if (!releaseAt) { releaseAt = performance.now() + CONTINUE_GRACE * 1000; updateShowUI(clock.showTime); return; }
+  releaseHold();
+}
+function releaseHold() {
+  if (!holding) return;
   timeline.released.add(holding.id);
-  clock.seek(holding.at); holding = null;
+  clock.seek(holding.at); holding = null; releaseAt = 0;
 }
 
 function toggleSync(on = !syncTest) {
@@ -436,12 +453,16 @@ function updateShowUI(st = 0) {
   const cur0 = started ? timeline.sceneAt(st) : null;
   const cut = cutTime(cur0);
   $('cutBtn').disabled = holding || cut === null || cut <= st;
-  if (uiTick % 30 === 0) $('perfLabel').textContent = `${Math.round(1000 / (perf.frameMs || 16.7))} fps · draw ${perf.drawMs.toFixed(1)} ms`;
+  if (uiTick % 30 === 0) $('perfLabel').textContent = `${Math.round(1000 / (perf.frameMs || 16.7))} fps · draw ${perf.drawMs.toFixed(1)} ms${clock.recoveries ? ` · music restarted ×${clock.recoveries}` : ''}`;
   $('continueBtn').classList.toggle('on', !!holding);
   $('timeLabel').textContent = started ? `${fmtTime(st)} / ${fmtTime(timeline.duration)}` : `pre-show · ${fmtTime(timeline.duration)}`;
   if (!seeking) $('seekBar').value = started ? String(st / timeline.duration) : '0';
   const cur = started ? timeline.sceneAt(st) : null;
-  $('sceneLabel').textContent = holding ? '⏸ Waiting for Continue…' : (cur ? cur.title || cur.id : '');
+  const left = releaseAt ? Math.max(0, Math.ceil((releaseAt - performance.now()) / 1000)) : 0;
+  $('continueBtn').textContent = releaseAt ? `Go now ▶▶ (${left} s)` : 'Continue ▶▶';
+  $('sceneLabel').textContent = holding
+    ? (releaseAt ? `⭐ Put the real star on: the show goes on in ${left} s…` : '⏸ Waiting for Continue…')
+    : (cur ? cur.title || cur.id : '');
 }
 
 // Live-moment fallback (TREATMENT §05): project the star in the finale if the real one couldn't go on.
@@ -505,6 +526,11 @@ $('fillScreen').addEventListener('change', (e) => {
 });
 $('syncBtn').addEventListener('click', () => toggleSync());
 $('sceneSelect').addEventListener('change', (e) => { if (e.target.value !== '') jumpTo(Number(e.target.value)); e.target.value = ''; });
+// Scene ticks under the seek bar, so the operator can land on a scene start by eye.
+$('seekBar').style.backgroundImage = `linear-gradient(90deg, ${scenes.map((s) => {
+  const x = (100 * s.start / timeline.duration).toFixed(2);
+  return `transparent ${x}%, #ffd34d88 ${x}%, #ffd34d88 calc(${x}% + 2px), transparent calc(${x}% + 2px)`;
+}).join(', ')})`;
 $('seekBar').addEventListener('input', () => { seeking = true; });
 $('seekBar').addEventListener('change', (e) => { seeking = false; jumpTo(Number(e.target.value) * timeline.duration); });
 $('delayRange').addEventListener('input', (e) => {

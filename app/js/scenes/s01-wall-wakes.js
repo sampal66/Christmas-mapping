@@ -1,6 +1,6 @@
 // s01 · La pared despierta (1:00). The mapping "wow": light lines trace the wall, the sideboard top, both boxes
 // and the tree; footlights warm up; snow begins and spills round the corner (TREATMENT §04).
-import { cueSheet, beatGrid, megaTree, edgeTrace, edgeRunners, snowfall, footlights, sparkleBurst, projectedStar, twinkleStars, boxOpen, easeInOutSine,
+import { cueSheet, beatGrid, megaTree, boxFaces, wrapSweep, edgeTrace, edgeRunners, snowfall, footlights, sparkleBurst, projectedStar, twinkleStars, boxOpen, easeInOutSine,
   cloudScatter, cloudSnowflake, cloudStar, formation, renderCloud, sweepColors, clamp } from '../fx/index.js';
 import { BEATMAPS } from './beatmaps.js';
 import { skyBase, outlineOf, from, beatClock, boxFace, BOX_ZONES } from './common.js';
@@ -106,6 +106,15 @@ export default {
         const col = f.top ? 'cranberry' : 'plum';
         edgeTrace(ctx, w, h, bt, { progress: trace(5 + i * 0.9, 5), color: col, alpha: A * (f.face === 'side' ? 0.8 : 1) });
         edgeRunners(ctx, w, h, bt, { count: 1, speed: 0.25, tail: 0.18, color: 'snow', alpha: A * B.steps(local, C.at('trace') + 12 + i, 4) });
+        // 2026-12-06 (owner: the opening felt static): once traced, the boxes pulse on the beat and light sweeps
+        // round the tower every 2 bars, twice as often from the second swell
+        const live = B.steps(local, C.at('trace') + 16, 4) * A;
+        boxFaces(ctx, w, h, local, { beats: B, colors: f.top ? ['cranberry', 'rose'] : ['plum', 'ice'], grid: 2, face: f.face,
+          mode: 'cells', level: live * (local < C.at('snow') ? 0.35 : 0.6), seed: 30 + i });
+        if (live > 0) {
+          const per = (local < C.at('cut') ? 2 : 1) * B.perBar * B.beatLen, age = (local % per) / per;
+          wrapSweep(ctx, w, h, local, { p: f.top ? -0.3 + age * 2.6 : 2.3 - age * 2.6, face: f.face, color: f.top ? 'snow' : 'gold', alpha: 0.6 * live });
+        }
         boxOpen(ctx, w, h, bt, { open: (0.38 + 0.1 * (f.top ? pulse : bar)) * C.env(local, 'welcome', 'out', 1.2, 3) * (f.face === 'side' ? 0.7 : 1), color: f.top ? 'rose' : 'plum', alpha: A });
         break;
       }
@@ -114,8 +123,13 @@ export default {
         edgeRunners(ctx, w, h, bt, { path: outlineOf(env), count: 3, speed: 0.11, tail: 0.1, color: 'gold', alpha: A * B.steps(local, C.at('trace') + 13, 4) });
         twinkleStars(ctx, w, h, bt, { seed: 61, density: 0.9 * snow, colors: ['snow', 'gold', 'ice'], size: 1.6, alpha: (0.6 + 0.3 * pulse) * A });
         // WP-17: once traced, the tree wakes as a soft turning mega-tree under the sparkles (no dead spots)
-        megaTree(ctx, w, h, bt, { spin: bt * 0.2, alpha: A * settle * trace(8, 9), size: 1.1, rings: 17, mask: env?.zone?.mask, gain: 0.25, layers: [
-          { pattern: 'twinkle', colors: ['gold', 'snow', 'pine'], alpha: 0.4 + 0.15 * pulse },
+        // 2026-12-06: it keeps moving: rings climb on the beat from the snow swell, a wipe up the tree on each swell
+        megaTree(ctx, w, h, bt, { spin: bt * (local < C.at('snow') ? 0.2 : 0.35), alpha: A * trace(8, 9), size: 1.1, rings: 17, mask: env?.zone?.mask, gain: 0.3, layers: [
+          { pattern: 'twinkle', colors: ['gold', 'snow', 'pine'], alpha: (0.4 + 0.15 * pulse) * settle },
+          { pattern: 'rings', params: { count: 3, speed: -0.4, width: 0.22 }, colors: ['pine', 'gold', 'ice'], alpha: 0.6 * snow * (0.75 + 0.25 * bar) },
+          { pattern: 'wipe', t: local, params: { t0: C.at('snow'), dur: 0.8 }, colors: ['ice'], alpha: 0.7 * (1 - clamp((local - C.at('snow')) / 1.6)) },
+          { pattern: 'wipe', t: local, params: { t0: C.at('cut'), dur: 0.8 }, colors: ['gold'], alpha: 0.8 * (1 - clamp((local - C.at('cut')) / 1.6)) },
+          { pattern: 'shockwave', t: local, params: { t0: C.at('cut'), u0: 0, k0: 0, speed: 0.8, width: 0.08, life: 1.8 }, colors: ['snow'], alpha: 0.8 },
         ] });
         break;
       case 'star':

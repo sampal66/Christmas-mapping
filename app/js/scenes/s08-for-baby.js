@@ -7,8 +7,7 @@ import { cueSheet, loadFonts, snowfall, starHalo, constellation, ORION, CANIS_MA
 import { drawWarmStar } from './star-story.js';
 import { skyBase, BOX_ZONES, storyTower, storyTree, storyAlpha } from './common.js';
 import { stripAurora } from '../fx/strip.js';
-import { stageLayout, storyChimney, stagePets, drawPets, drawGuest, preloadTracks, look, act } from './stage.js';
-import { preloadClips } from '../fx/clips.js';
+import { stageLayout, storyChimney, stagePets, drawPets, preloadTracks, look, act } from './stage.js';
 
 const cues = [{ t: 0, name: 'gather' }, { t: 20, name: 'message' }, { t: 45, name: 'missing' }, { t: 56, name: 'out' }];
 const C = cueSheet(cues);
@@ -23,9 +22,7 @@ const tracks = {
   gandalf: [gaze('gandalf', 3), act('s08-gandalf-soft', c('missing') + 6, duration)],     // s08-gandalf-01
 };
 
-// WP-14b: the Velveteen Rabbit (Williams / Nicholson 1922) sits on the gift tower between the cats, facing the team,
-// ears twitching on its loop: a child's first toy "becoming Real", a quiet echo of the message.
-const VELVETEEN = 's08-velveteen-rabbit';
+// The Velveteen Rabbit guest was removed (owner, 2026-12-08: the bunny didn't match the story); its clip stays committed.
 
 // The callback (wall fractions: open sky right of the star, above the backdrop's pets). Each figure draws on in turn.
 const BEAT = [26, 45];
@@ -47,12 +44,11 @@ export default {
   cues,
   story: true,
   zones: ['wall', 'star', ...BOX_ZONES, 'tree', 'rightStrip'],
-  enter() { loadFonts(); preloadTracks(tracks); preloadClips([VELVETEEN]); },
+  enter() { loadFonts(); preloadTracks(tracks); },
   draw(zoneId, ctx, w, h, t, local, env) {
     if (storyTree(zoneId, ctx, w, h, t, local, c('out'), duration, env, 1)) return;   // WP-17: the tree breathes
     if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration)) {
       const SL = stagePets(zoneId, ctx, w, h, t, env, tracks, local, { inAt: c('gather'), outAt: c('out'), alpha: storyAlpha(local, c('out'), duration) });
-      if (SL) drawGuest(ctx, SL, 'velveteen', VELVETEEN, local, { ...SL.guest, here: zoneId, flip: true, inAt: c('gather') + 0.6, outAt: c('out'), loop: true });
       SL?.frames();
       return;
     }
@@ -82,6 +78,5 @@ export default {
     storyChimney(ctx, L, t, storyAlpha(local, c('out'), duration));
     // WP-22: the constellation scene: Alaska is drawn in as a constellation, Connor twinkles in
     drawPets(ctx, L, tracks, local, { inAt: c('gather'), outAt: c('out'), via: { alaska: ['constellation', 'rise'], connor: ['twinkle', 'flurry'] } });
-    drawGuest(ctx, L, 'velveteen', VELVETEEN, local, { ...L.guest, flip: true, inAt: c('gather') + 0.6, outAt: c('out'), loop: true });
   },
 };

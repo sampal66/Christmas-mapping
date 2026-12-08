@@ -145,8 +145,10 @@ export function towerGlow(ctx, w, h, t, opts = {}) {
 // (scenes/stage.js) shows through: Orion in the top box's window, Gandalf in the big box's right window, the guests
 // (and Alaska in s07) in the open front door. The big box's windows are a little larger than before to fit a cat.
 export const COTTAGE = {
-  box1: { front: [{ win: [0.27, 0.26, 0.73, 0.68], stage: 'orion' }], side: [{ win: [0.33, 0.32, 0.67, 0.64] }] },
-  box2: { front: [{ door: [0.37, 0.36, 0.63, 1], stage: 'door' }, { win: [0.68, 0.36, 0.95, 0.68], stage: 'gandalf' }, { win: [0.05, 0.4, 0.27, 0.66] }],
+  // Owner (2026-12-08): bigger windows, with the cats at their true size (half Connor's height, the same in every scene):
+  // each window frames its cat with room for its walk and talk clips. The door moved left to make room on the big box.
+  box1: { front: [{ win: [0.22, 0.3, 0.78, 0.78], stage: 'orion' }], side: [{ win: [0.33, 0.32, 0.67, 0.64] }] },
+  box2: { front: [{ door: [0.05, 0.4, 0.29, 1], stage: 'door' }, { win: [0.42, 0.34, 0.93, 0.8], stage: 'gandalf' }],
     side: [{ win: [0.3, 0.34, 0.7, 0.68], flick: true }] },
 };
 /** [box, face, rect, kind] of a stage spot ('orion', 'gandalf', 'door'), rect in the face's 0..1 coordinates. */

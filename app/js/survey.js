@@ -17,6 +17,7 @@ export function envFor(layout, z) {
   return {
     zone: z,
     from: (id, u, v) => (byId[id] && !byId[id].hidden ? toZone(byId[id], u, v) : null),
+    stageOf: (id, u, v) => (byId[id] && !byId[id].hidden ? unitToStage(byId[id].quad, u, v) : null),
     occluders: () => layout.zones.filter((o) => o.occluder && !o.hidden).map((o) => o.mask.map(([u, v]) => toZone(o, u, v))),
   };
 }

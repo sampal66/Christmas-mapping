@@ -115,6 +115,12 @@ const secs = (label) => { const [m, ss] = label.split(' ')[0].split(':').map(Num
     const inLoop = secs(await label());
     check(inLoop >= Math.floor(hold.loop[0]) && inLoop <= hold.loop[1], `looping inside hold window (got "${await label()}")`);
     if (shots) await page.screenshot({ path: path.join(shots, 'hold.png') });
+    // Owner 2026-12-08: the first Continue starts a 15 s countdown (time to put the real star on); the loop keeps
+    // playing. A second tap ("Go now") goes on at once.
+    await page.click('#continueBtn');
+    await page.waitForTimeout(1200);
+    check(/Go now/.test(await page.locator('#continueBtn').textContent()), 'Continue starts the 15 s star countdown');
+    check(secs(await label()) <= hold.loop[1], `still looping during the countdown (got "${await label()}")`);
     await page.click('#continueBtn');
     await page.waitForTimeout(1500);
     check(secs(await label()) >= Math.floor(hold.at), `continues past hold (got "${await label()}")`);

@@ -75,8 +75,8 @@ export default {
   draw(zoneId, ctx, w, h, t, local, env) {
     if (storyTree(zoneId, ctx, w, h, t, local, c('out'), duration, env, clamp((local - c('fly')) / (c('settle') + 2 - c('fly'))))) return;   // WP-17: the tree breathes
     if (storyTower(zoneId, ctx, w, h, t, local, c('out'), duration)) {
-      // WP-20: the cats watch from their windows and Alaska from the open door
-      stagePets(zoneId, ctx, w, h, t, env, tracks, local, { inAt: c('found') - 4, outAt: c('out'), override: (SL) => ({ alaska: SL.atDoor('alaska') }), alpha: storyAlpha(local, c('out'), duration) })?.frames();
+      // WP-20: the cats watch from their windows; Alaska stands on the roof (wall zone, below)
+      stagePets(zoneId, ctx, w, h, t, env, tracks, local, { inAt: c('found') - 4, outAt: c('out'), override: (SL) => ({ alaska: SL.onRoof() }), alpha: storyAlpha(local, c('out'), duration) })?.frames();
       return;
     }
     if (zoneId === 'rightStrip') {
@@ -89,13 +89,13 @@ export default {
     const L = zoneId === 'wall' ? stageLayout(env, w, h) : null;
     const unit = L ? L.H * L.k * PET_SIZE.connor : undefined;
     drawReturn(zoneId, ctx, w, h, t, local, env, C, () => {
-      // WP-20: the cats and Alaska are in the cottage (box zones above), clear of Connor.
+      // WP-20: the cats are in the cottage windows (box zones above); Alaska keeps watch from its roof, clear of Connor.
       drawPooh(ctx, L, w, h, local, env);
       // Connor faces left (toward the tree) all scene, his mouth on the star's path: at PAW, then a few steps
       // toward the tree.
       const P = (v) => { const q = env?.from?.('backdrop', ...v) || [0.53 + v[0] * 0.47, v[1]]; return [q[0] * w, q[1] * h]; };
       const mouthX = P(RETURN_PATH.paw)[0] - carryWalk(local, C).d * unit;
-      const alaska = L.atDoor('alaska');
+      const alaska = L.onRoof();
       drawPets(ctx, L, tracks, local, {
         inAt: c('found') - 4, outAt: c('out'),
         override: {

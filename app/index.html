@@ -118,12 +118,12 @@
         <button id="cutBtn" disabled title="Jump to this scene's cut point (on-the-night cut list)">Cut ⏭</button>
       </div>
       <div class="row"><span id="timeLabel" class="mono"></span> <span class="hint" id="sceneLabel"></span></div>
+      <input type="range" id="seekBar" min="0" max="1" step="0.001" value="0" aria-label="Show position (ticks mark the scenes)">
       <details id="showMore" class="fold">
       <summary>Show controls</summary>
       <div class="row seg">
         <button id="restartBtn">⟲ Restart</button>
       </div>
-      <input type="range" id="seekBar" min="0" max="1" step="0.001" value="0">
       <select id="sceneSelect"></select>
       <label class="chk"><input type="checkbox" id="projStar"> Finale: projected star (real star didn't go on)</label>
       <label class="chk"><input type="checkbox" id="autoHide" checked> Hide these controls when the show plays (tap the top-left corner to bring them back)</label>

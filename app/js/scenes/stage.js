@@ -16,6 +16,7 @@ import { drawClip, preloadClips, EAR_FADE } from '../fx/clips.js';
 import { easeInOutSine, clamp, ARRIVE, LEAVE, chimneyPuff, stageSpot, stageRoom, stageFrames } from '../fx/index.js';
 import { RETURN_PATH } from './star-story.js';
 import { spanAt } from '../stage-model.js';
+import { unitToStage } from '../homography.js';
 
 export const PETS = ['alaska', 'connor', 'orion', 'gandalf'];
 /**
@@ -224,7 +225,26 @@ export function stageLayout(env, w, h) {
     const f = clamp((x - seg[0][0]) / ((seg[1][0] - seg[0][0]) || 1));
     return [x, seg[0][1] + (seg[1][1] - seg[0][1]) * f];
   };
-  const L = { k, H, w, floorY, paw, towerAt };
+  // One true scale for the whole cast (owner 2026-12-08: Alaska on the roof looked smaller than the cats, the cats in
+  // the windows bigger than her). Connor's height is fixed once in STAGE px (Hs, from the backdrop: the same for every
+  // zone), then turned into this zone's px wherever a pet stands: the wall is seen through a homography, so the same
+  // canvas px cover less wall higher up, and a box face's own H above (extrapolated far outside the face) is not a size
+  // at all. sizeAt(x, y) is the factor on H that makes a pet at (x, y) its true size on the wall; every slot carries it
+  // as `fit`. Pets are never stretched to fill a window.
+  const q = env?.zone?.quad;
+  const stageDy = (x, y) => {
+    if (!q) return 1;
+    const d = 2, a = unitToStage(q, x / w, y / h), b = unitToStage(q, x / w, (y - d) / h);
+    return Math.hypot(b[0] - a[0], b[1] - a[1]) / d;
+  };
+  // As the wall zone measures it (the floor kept just inside the wall's bottom edge, floorY above), so Connor stays
+  // exactly the size the owner has been reviewing.
+  const pS = env?.stageOf?.('backdrop', ...RETURN_PATH.paw), fS = env?.stageOf?.('backdrop', RETURN_PATH.paw[0], 1);
+  const w0 = env?.stageOf?.('wall', 0, 0.99), w1 = env?.stageOf?.('wall', 1, 0.99);
+  const wallFloor = w0 && w1 && pS ? w0[1] + (w1[1] - w0[1]) * clamp((pS[0] - w0[0]) / ((w1[0] - w0[0]) || 1)) : Infinity;
+  const Hs = pS && fS ? clamp((Math.min(fS[1], wallFloor) - pS[1]) / CONNOR_MOUTH_UP, 0.1 * 1080, 0.3 * 1080) : H * stageDy(paw[0], floorY);
+  const sizeAt = (x, y) => { const s = stageDy(x, y) * H; return s > 0 ? clamp(Hs / s, 0.05, 20) : 1; };
+  const L = { k, H, w, floorY, paw, towerAt, sizeAt };
 
   // Floor: from the tree's right edge at floor level (the tree is a cone: its tip at the zone's top centre, its widest
   // at the bottom corners) to the big box's left edge. The dogs face right, toward the tower.
@@ -248,10 +268,11 @@ export function stageLayout(env, w, h) {
     if (!sp) return null;
     // A toy cottage: the pet is sized to stand in the opening (head clear of the top, body within its width). fit is
     // the scale drawPets/drawGuest apply round the feet.
-    const ph = H * (PET_SIZE[who] ?? GUEST_SIZE[who] ?? 0.75), pw = ph * (BODY[who] ?? 0.6) * L.k;   // guests: a slim rabbit
-    const fit = Math.min((0.8 * sp.paneH) / ph, (0.9 * sp.paneW) / pw);
-    return { x: sp.sill[0], y: sp.sill[1] - 0.02 * sp.paneH, flip: true, pane: sp.poly, paneW: sp.paneW, fit, zone: sp.zone };
+    // Owner 2026-12-08: always the pet's true size (no stretching to the opening); COTTAGE openings are sized to hold it.
+    const y = sp.sill[1] - 0.02 * sp.paneH, fit = sizeAt(sp.sill[0], y);
+    return { x: sp.sill[0], y, flip: true, pane: sp.poly, paneW: sp.paneW, paneH: sp.paneH, fit, zone: sp.zone };
   };
+  const onTop = (s, flip = true) => { const [x, y] = L.towerAt(s); return { x, y, flip, fit: sizeAt(x, y) }; };
   const orion = paneSlot(spot('orion'), 'orion'), gandalf = paneSlot(spot('gandalf'), 'gandalf'), door = spot('door');
   // the chimney stays on the roof (scenery: it reads from the floor as a puff of smoke on the wall)
   const chimney = xy(L.towerAt(0.82));
@@ -260,14 +281,17 @@ export function stageLayout(env, w, h) {
   return {
     ...L,
     slot: {
-      alaska: { x: floor.xs[0], y: floorY, flip: false },
-      connor: { x: floor.xs[1], y: floorY, flip: false },
-      orion: orion || { ...xy(L.towerAt(0.3)), flip: true },   // the cats face left, toward the team and the tree
-      gandalf: gandalf || { ...xy(L.towerAt(0.7)), flip: true },
+      alaska: { x: floor.xs[0], y: floorY, flip: false, fit: sizeAt(floor.xs[0], floorY) },
+      connor: { x: floor.xs[1], y: floorY, flip: false, fit: sizeAt(floor.xs[1], floorY) },
+      orion: orion || onTop(0.3),                              // the cats face left, toward the team and the tree
+      gandalf: gandalf || onTop(0.7),
     },
     guest: door ? paneSlot(door, 'rabbit') : xy(L.towerAt(0.5)),       // the larger guest sets the door's fit
     door,
-    atDoor: (who, flip = false) => (door ? { ...paneSlot(door, who), flip } : null),   // a pet in the open door (s07 Alaska)
+    atDoor: (who, flip = false) => (door ? { ...paneSlot(door, who), flip } : null),   // a pet in the open door
+    // On the cottage roof at full size (owner 2026-12-08: s07 Alaska squeezed into the door read far too small).
+    // zone 'wall': the box zones skip her, the wall draws her standing on the snowy roof line.
+    onRoof: (s = 0.4, flip = true) => ({ ...onTop(s, flip), zone: 'wall' }),
     panes: [spot('orion'), spot('gandalf'), door].filter(Boolean),
     chimney,
     margin: { floor: floor.spare, tower: Math.min(fit(orion, 'orion'), fit(gandalf, 'gandalf')) },
@@ -436,7 +460,7 @@ export function drawPets(ctx, L, tracks, local, { inAt = 0, outAt = Infinity, ov
     if (alpha > 0.01) {
       ctx.save();
       ctx.translate(s.x, cy); ctx.scale(scale, scale); ctx.translate(-s.x, -cy);
-      drawPet(ctx, L, p, tracks[p] || [], local, { x: s.x, y: s.y, flip: s.flip, alpha: alpha * a0 });
+      drawPet(ctx, { ...L, H: L.H * (s.fit ?? 1) }, p, tracks[p] || [], local, { x: s.x, y: s.y, flip: s.flip, alpha: alpha * a0 });
       ctx.restore();
     }
     const [inFx, outFx] = via[p] || VIA[p] || VIA.guest, width = ph * BODY[p] * L.k;

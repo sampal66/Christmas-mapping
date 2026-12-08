@@ -4,7 +4,7 @@
 > Big parts are built in **separate Claude sessions**, one work package (WP) each, so no session's context
 > window gets large. Rules: [AGENTS.md §03a](AGENTS.md#03a--session-strategy-small-context-windows).
 
-**Show date:** 2026-12-24 · **Last updated:** 2026-12-06 · **Live app:** https://sampal66.github.io/Christmas-mapping/
+**Show date:** 2026-12-24 · **Last updated:** 2026-12-08 · **Live app:** https://sampal66.github.io/Christmas-mapping/
 
 ---
 
@@ -37,7 +37,11 @@
 | WP-11c | [s06 atlas art from *Urania's Mirror*](work-packages/WP-11c-urania-art.md) (owner: current plates distorted, grid unwanted) | WP-11b | ✅ done (PR #10, same session) | `claude/wp-11b-pet-constellations` | C1 |
 | WP-09a | [Projector placement + guided room survey](work-packages/WP-09a-room-survey.md): find the projector spot with live wall guides (frame, level grid, stage target vs. the real tree shadow), then the tape-measure survey from that spot; tree shadow + obstacles in the model, fit report, box suggestions | WP-16 | ✅ done (PR #27, merged at the owner's request) | `claude/wp-09a-room-survey` | M1–M4, C1 |
 | WP-09b | [Guided calibration from the survey](work-packages/WP-09b-guided-calibration.md): zone-by-zone nudges over the model (kept as offsets), star on the topper, scene preview + margins, show-night quick re-check | WP-09a + the owner's setup on the wall | ✅ done (PRs #28–#30; owner calibrated by hand and ran the show on the wall) | `claude/wp-09b-guided-calibration` | M1–M4, C1 |
-| WP-16b | Story-scene frame rate: 21–22 fps seen on the wall in s03 (clip keying on the CPU, re-seeks) → the frozen Connor | WP-16 | ⚪ needs brief | — | M1, C2 |
+| WP-16b | [Story-scene frame rate](work-packages/WP-16b-story-fps.md): 21–22 fps seen on the wall in s03 → the frozen Connor (chain 1/5) | PR #35 | 🟢 ready (opened 2026-12-08) | — | M1, C2 |
+| WP-23 | [The tree spills into the room](work-packages/WP-23-tree-spills.md): baubles, light ribbons, doves; s01/s02 side walls (chain 2/5) | WP-16b | ⚪ next | — | C1 |
+| WP-25 | [Fireworks round 2 + finale](work-packages/WP-25-fireworks-2.md): palm, kamuro, dahlia, pistil, horsetail, star/snowflake shells, mines, waterfall, reflections (chain 3/5) | WP-23 | ⚪ | — | C1 |
+| WP-24a | [Box bows + s03–s05 side walls and touches](work-packages/WP-24a-boxes-and-story.md); delete rabbit clips (chain 4/5) | WP-25 | ⚪ | — | C1, C2 |
+| WP-24b | [s06 Great Bear + s06–s09 side walls and touches](work-packages/WP-24b-sky-and-story.md) (chain 5/5) | WP-24a | ⚪ | — | C1, C2 |
 | WP-17 | [Tree + gift-box light show with action and emotion; the tree never dark in story scenes](work-packages/WP-17-tree-and-boxes-light-show.md) (owner notes 3, 12; 0 credits) | WP-19 | ✅ merged (PR #32) | — | C1 |
 | WP-17b | [Finale pyrotechnics + real, balanced firework sounds](work-packages/WP-17b-finale-pyro-sound.md) (owner note 3; ≤ 400 credits, sfx list approved before generating) | WP-17 | ✅ merged (PR #32); fireworks mixed into `master-mix.m4a` (2026-12-06) | — | C1, C5 |
 | WP-18 | [Show-night controls: one "Start show" (play + fullscreen) at the top, sections collapsed; Guided star hint](work-packages/WP-18-show-night-controls.md) (notes 1, 7; 0 credits) | WP-09b | 🟡 built, in the combined review PR #32 | `claude/modest-noether-2ildda` | M3, M5, M6 |
@@ -45,7 +49,14 @@
 | WP-20 | [Gift boxes as live stages: pets in windows/door/faces; ends the s07 tower crowding](work-packages/WP-20-boxes-as-stages.md) (notes 4, 8; 0 credits, optional window-peek clips ≈ 9.2k only if approved) | WP-19 | ✅ merged (PR #32) | — | C1, C2 |
 | WP-21 | [s05 Mickey as a 1928 cartoon on an old film screen](work-packages/WP-21-mickey-1928.md) (note 5; 0 credits, drawn in code) | — | 🟡 built, in the combined review PR #32 | `claude/modest-noether-2ildda` | C2, C3 |
 | WP-22 | [Star transitions: varied and natural in a night sky (no repeated swirl, no galaxy shapes)](work-packages/WP-22-star-transitions.md) (note 6; 0 credits) | WP-20 | ✅ merged (PR #32) | — | C1, C2 |
+| FIX-12-08 | Owner fixes 2026-12-08 (stall, Continue 15 s, seek bar, windows, Alaska, Santa, removals, **one true size for every pet**) + [review](work-packages/REVIEW-2026-12-08.md) | PR #34 | ✅ merged (PR #35, with #34) | — | M5, C1, C2 |
 | WP-09 | [Rehearsal checklist](work-packages/WP-09-rehearsal-checklist.md) → **[docs/REHEARSAL.md](REHEARSAL.md)**: focus on the topper + keystone off, Safari tab, quick re-check, sound level; perf valves if fps drops (`?perf=portrait,toys,fireworks`) | WP-18 | 🟡 checklist merged (PR #32); dress rehearsal on the wall left | — | success metrics |
+
+**Session chain (owner, 2026-12-08: "apply all the proposed fixes"; all ★ options of REVIEW-2026-12-08, 0 credits):**
+WP-16b → WP-23 → WP-25 → WP-24a → WP-24b, one session each. Every session ends the same way:
+1. send the owner snapshots (before/after stills, contact sheets) or short clips (headless frames → ffmpeg, scratch only) of what was done;
+2. describe the next session in a few lines and ask the owner to merge;
+3. on the owner's "merge": merge the PR, then open the next session (`create_session`, kickoff prompt below with the next WP id) and give the owner its link.
 
 Status keys: 🟢 ready to start · 🔵 in progress · 🟡 in review (PR open) · ✅ done · ⚪ waiting on a dependency · ⏸️ deferred
 
@@ -70,6 +81,16 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 ## Handoff log
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
+
+- **2026-12-08 · Planning for the chain** — owner said "merge" + "apply all the proposed fixes". Briefs WP-16b, 23, 25, 24a, 24b written (order: fps first, then the tree, fireworks, boxes, sky); "Session chain" rules above. PR #35 merged with #34. Next: WP-16b session opened by this session.
+
+- **2026-12-08 · Owner fixes + review** — 0 credits. Branch from PR #34 (not merged yet: merge #34 first, or this PR carries it). Stall at s02→s03: `MasterClock.tick()` watchdog + `preloadInOrder()` from the pre-show (needs the iPad check: panel fps line shows `music restarted ×N`). Continue = 15 s countdown, second tap goes now. Seek bar full width with scene ticks. COTTAGE windows bigger (door moved left), s07 Alaska `L.onRoof()`, Santa clamp, lid/cow behind switches (`SHOW_LID`, `COW.on`), rabbits off (clips still committed), no ring shells. sw.js v46.
+  Sizes (owner: Alaska smaller than the cats): one cast scale in stage px (`stageLayout` Hs + `sizeAt`, `env.stageOf` in main/survey/precheck/flash-check); every story scene now Connor 162 · Alaska 120 · cats 80 px (`precheck --sizes`). s04 peeks/guests on the same scale (CLIP_H in H units). Gotcha: a box zone's own `L.H` is meaningless; always draw with `L.H * slot.fit`.
+  `precheck.js --snap t1,t2` writes single stills (before/after). Left: owner picks in REVIEW-2026-12-08 (B1–B7) → write WP-23/24/25 briefs; WP-16b still open.
+
+- **2026-12-06 · Opening rework + s04 lids** — 0 credits. Owner: "the opening looks slow and static" + "override the light flashes rule" + "the boxes with a lid look odd". s02: 6 tree looks changing every 2 bars after the drop (every bar from `spiral`), each change a wipe + tip shockwave + wall ripple + colour hit on boxes/strip; boxes added to s02; whole-room hit at the drop; blackout at `cut`, then the rush (strands, wall sparks, tower glow) into the star's gold burst. s01: boxes pulse on the beat with sweeps, tree rings + swell wipes. s04: the lid is a stage-space gift lid (`toys.giftLid`) drawn on wall + rightStrip so it crosses the room corner; box2 bursts light from its top instead of an impossible lid.
+  Flash rule: `flash-check` jump limit 0.5 → 0.9 (`JUMP_MAX`), flashes still ≤ 3/s. Gotcha: the snapshot seek bar has a 0.001 step (≈ 0.9 s on the full show): set `step = 'any'` before seeking.
+  Left: owner reviews the snapshots, then "merge"; dress rehearsal (REHEARSAL.md).
 
 - **2026-12-06 · WP-19 leftover: pre-check on the owner's real layout** — 0 credits. PR #32 merged (WP-17b, WP-17, WP-20, WP-22, WP-09 checklist ✅). `precheck --layout` (owner's export, not committed): s04 Nutcracker/Gingerbread stood past the wall zone's right edge (the small box sits at the edge, past the room corner) → clamped to the wall like the peeks (`frameReach` in stage.js); now 0 placement flags. Floor spare −5 px is the dogs' widest poses summed (overlap check: 0 pairs), left as is. Toy spray at box1-open is cut at the real room corner (wall edge), by design. Tree outline + star land on the tree/topper. sw.js v44.
   Mix: Commons 429'd on every band recording, so the fireworks were added into the owner's current `master-mix.m4a` (the approved WP-15 render): the firework bus rendered alone (raw units) × the loudness match of the owner file vs a raw s10 render (+0.48 dB, 64 windows, IQR 0.3 dB) → same limiter → AAC 128k. Result 11:57.0, −16.1 LUFS, −2.0 dBTP; only the fireworks span changes (+1–3 dB RMS there), the rest differs by AAC re-encode only (−22 dB). Sent to the owner (media pack only). Gotcha: don't build a firework stem as (with − without): a partial-source render without fireworks dropped the s10 music in the voice gap (ffmpeg amix quirk); render the fw bus alone.
