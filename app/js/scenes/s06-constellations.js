@@ -7,8 +7,10 @@
 import { cueSheet, beatGrid, twinkleStars, shootingStars, starHalo, glowSprite, dot, additive, sparkleBurst,
   cloudScatter, cloudConstellation, cloudGroup, cloudStar, formation, renderCloud, sweepColors, nebula,
   drawCard, shapeRect, loadAtlasArt, atlasLabel, aurora, milkyWay, megaTree, prog, smooth,
-  formationState, projector, drawStar, lostStar, portraitSwarm, PET_PORTRAITS, COW_MOON,
-  ORION, CANIS_MAJOR, CANIS_MINOR, FELIS, easeInOutSine, clamp } from '../fx/index.js';
+  formationState, projector, drawStar, lostStar, portraitSwarm, PET_PORTRAITS, constellation,
+  ORION, CANIS_MAJOR, CANIS_MINOR, FELIS, URSA_MAJOR, DIPPER, bearArt, stardustPour, pourFlow, fitBox, easeInOutSine, clamp } from '../fx/index.js';
+import { stageLayout } from './stage.js';
+import { stripTelescope, pixelAspect } from '../fx/strip.js';
 import { BEATMAPS } from './beatmaps.js';
 import { skyBase, stripSnow, beatClock } from './common.js';
 
@@ -71,12 +73,14 @@ function sequence() {
   const felis = cloudConstellation(FELIS, N, { size: 1.05, depth: 0.4, seed: 61 });
   // after the last pause the swarm dissolves back into the sky (the lost star slips away on its own)
   const dissolve = cloudScatter(N, { w: 6.5, h: 3.4, d: 2, seed: 37 });
+  const bear = cloudGroup([{ shape: URSA_MAJOR, x: BEAR.x, y: BEAR.y, size: BEAR.size }], N, 71);
   seq = [
     { at: 0, cloud: sky },
     { at: C.at('orion'), cloud: orion, dur: 7 },
     { at: C.at('canis'), cloud: canis, dur: 7 },
     { at: C.at('felis'), cloud: felis, dur: 7 },
     { at: C.at('cut'), cloud: dissolve, dur: 6 },
+    { at: C.at('glint') + BEAR.from, cloud: bear, dur: 5 },
   ];
   return seq;
 }
@@ -93,10 +97,20 @@ const PETS = [
   { pet: 'gandalf', cue: 'felis', from: 7.5, to: 'cut', x: 0.87, y: 0.3, size: 0.18, src: 3 },
 ];
 
-// Hey Diddle Diddle (WP-13b, B0): in the quiet middle section after the last ride, the drones the swarm dissolved
-// into gather again as the cow jumping over the moon, where the constellations stood, just as the lost star slips
-// away over it; it flies back to the sky 1 s before 'out'. from: seconds after 'glint'.
-const COW = { on: false, cue: 'glint', from: 2.5, x: 0.66, y: 0.36, size: 0.2 };
+// The Great Bear (WP-24b, REVIEW-2026-12-08 B3 ★a; replaces the cow over the moon): in the quiet middle after the
+// last ride, the dissolved swarm gathers again into Ursa Major (fx/great-bear.js), its engraved figure grows out of
+// the stars, then the bear tips (the Dipper in its back tilts its lip toward the cottage) and pours a stream of
+// stardust onto the cottage roof: the honey bear sets up s07 (Pooh). At the end the night's constellations come back
+// small around it and link up with faint lines, a family of stars. Times: seconds after 'glint'.
+// x, y, size: in swarm units (left and up of the swarm centre, clear of the cottage roof once it tips).
+const BEAR = { from: 1, x: -0.35, y: -0.15, size: 1.2, art: 4.5, tip: [8, 10], pour: [9, 14.5], family: 10.5, tilt: 0.28 };
+const bearT = (local) => local - C.at('glint');
+// The night's figures, small, around the bear (wall fractions), for the closing family of stars.
+const FAMILY = [
+  { shape: ORION, box: [0.4, 0.02, 0.47, 0.18], color: 'ice', link: 6 },
+  { shape: CANIS_MAJOR, box: [0.79, 0.04, 0.87, 0.19], color: 'snow', link: 0 },
+  { shape: FELIS, box: [0.86, 0.24, 0.98, 0.34], color: 'gold', link: 11 },
+];
 
 // The lost star (the tree's five-point star, now a night-sky star since it escaped in s03) travels through the
 // whole scene: it arrives from the sky where it vanished, rides with the swarm into each constellation and rests
@@ -131,6 +145,30 @@ function lostStarPos(local, w, h, P) {
   return { pos, moving };
 }
 
+/** The closing family of stars: the night's figures come back small round the bear and faint lines link them to it. */
+function drawFamily(ctx, w, h, t, bt0, A, bearStar) {
+  const k = clamp((bt0 - BEAR.family) / 3);
+  if (k <= 0) return;
+  FAMILY.forEach((f, i) => {
+    constellation(ctx, w, h, t, { stars: f.shape.stars, lines: f.shape.lines, aspect: f.shape.aspect, box: f.box,
+      progress: clamp((bt0 - BEAR.family - 0.6 * i) / 2.5), color: f.color, lineColor: 'ice', alpha: 0.5 * A, starSize: 0.6, seed: 90 + i });
+  });
+  // the links: from the bear's nose, back and tail to the nearest star of each figure, drawn on one after another
+  const ends = [7, 0, 6];
+  ctx.save();
+  ctx.strokeStyle = 'rgba(200,225,255,1)'; ctx.lineWidth = Math.max(1, Math.min(w, h) / 900);
+  ctx.setLineDash([Math.min(w, h) * 0.006, Math.min(w, h) * 0.008]);
+  FAMILY.forEach((f, i) => {
+    const q = clamp((bt0 - BEAR.family - 1.5 - 0.7 * i) / 1.6);
+    if (q <= 0) return;
+    const [bx, by, bw, bh] = fitBox(f.shape.aspect, w, h, f.box), s = f.shape.stars[f.link];
+    const a = bearStar(ends[i]), b = [bx + s[0] * bw, by + s[1] * bh];
+    ctx.globalAlpha = 0.28 * A * easeInOutSine(q);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(a[0] + (b[0] - a[0]) * easeInOutSine(q), a[1] + (b[1] - a[1]) * easeInOutSine(q)); ctx.stroke();
+  });
+  ctx.restore();
+}
+
 export default {
   id: 's06-constellations',
   title: 's06 · Constelaciones',
@@ -153,9 +191,12 @@ export default {
         // The swarm. Constellations turn gently (they're 3D figures); the star spins as it leaves.
         const cloud = formation(local, sequence());
         const g = C.since(local, 'glint');
+        // the Great Bear's phase: it turns less while it is there, and tips to pour (see BEAR)
+        const bt0 = bearT(local), bearOn = easeInOutSine(clamp((bt0 - BEAR.from) / 4));
         const view = {
           cx: SWARM.cx, cy: SWARM.cy, scale: SWARM.scale, dist: 2.6,
-          rotY: 0.5 * Math.sin(bt * 0.16), rotX: 0.16 * Math.sin(bt * 0.12),
+          rotY: 0.5 * Math.sin(bt * 0.16) * (1 - 0.6 * bearOn), rotX: 0.16 * Math.sin(bt * 0.12),
+          rotZ: BEAR.tilt * easeInOutSine(clamp((bt0 - BEAR.tip[0]) / (BEAR.tip[1] - BEAR.tip[0]))),
         };
         // The ride between constellations: the aurora, the Milky Way drifting past and a meteor shower.
         const R = ride(local);
@@ -183,6 +224,14 @@ export default {
             drawCard(ctx, w, h, lab, view, [mx - lw / 2, ly, mx + lw / 2, ly + lh], { z: -0.1, alpha: A * 0.38 * ka * clamp((reveal - 0.6) / 0.4), soft: false });
           }
         }
+        // The Great Bear's engraved figure grows out of its stars, like the atlas cards.
+        const bk = clamp((bt0 - BEAR.art) / 4);
+        if (bk > 0) {
+          const rect = shapeRect(URSA_MAJOR, BEAR.size, BEAR.x, BEAR.y);
+          drawCard(ctx, w, h, bearArt('ice'), view, rect, { z: -0.12, alpha: A * 0.55 * easeInOutSine(bk) ** 1.5 * (0.9 + 0.1 * bar), reveal: easeInOutSine(bk) });
+          const lab = atlasLabel('OSA MAYOR', 'ice'), lh = 0.16, lw = lh * lab.width / lab.height;
+          drawCard(ctx, w, h, lab, view, [BEAR.x - lw / 2, rect[3] + 0.02, BEAR.x + lw / 2, rect[3] + 0.02 + lh], { z: -0.1, alpha: A * 0.38 * clamp((bk - 0.6) / 0.4), soft: false });
+        }
         renderCloud(ctx, w, h, bt, cloud, {
           ...view,
           color: sweepColors(['snow', 'ice', 'snow', 'plum'], bt, 0.08),
@@ -193,13 +242,6 @@ export default {
           const t0 = C.at(p.cue) + p.from;
           portraitSwarm(ctx, w, h, bt, local - t0, { data: PET_PORTRAITS[p.pet], x: p.x, y: p.y, size: p.size, alpha: A, end: C.at(p.to) - 1 - t0, flip: true,
             source: { cloud: sequence()[p.src].cloud, cx: SWARM.cx, cy: SWARM.cy, scale: SWARM.scale } });
-        }
-        // The cow over the moon (see COW), out of the dissolved swarm.
-        // Owner (2026-12-08): the cow and moon are out; a new filler is being chosen (REVIEW-2026-12-08.md).
-        if (COW.on) {
-          const c0 = C.at(COW.cue) + COW.from;
-          portraitSwarm(ctx, w, h, bt, local - c0, { data: COW_MOON, x: COW.x, y: COW.y, size: COW.size, alpha: A, end: C.at('out') - 1 - c0,
-            hold: [4, 9], source: { cloud: sequence()[4].cloud, cx: SWARM.cx, cy: SWARM.cy, scale: SWARM.scale } });
         }
         // The named stars as real stars (spectral colours, spikes on the bright ones) once each figure has formed.
         const P = projector(w, h, view);
@@ -216,6 +258,13 @@ export default {
         drawAnchors(F.cur, F.k ** 2);
         drawAnchors(F.prev, 1 - clamp(F.k * 3));
         ctx.globalCompositeOperation = op;
+        // The tipped Dipper pours stardust from its lip onto the cottage roof; then the family of stars links up.
+        if (bt0 > BEAR.pour[0] - 0.5) {
+          const bear = sequence().at(-1).cloud, [lx, ly, lz] = bear.anchors[DIPPER.lip];
+          const lip = P(lx, ly, lz), roof = stageLayout(env, w, h).towerAt(0.45);
+          stardustPour(ctx, lip, roof, bt0 - BEAR.pour[0], { alpha: A, size: unit * 9, flow: pourFlow(0, BEAR.pour[1] - BEAR.pour[0]) });
+          drawFamily(ctx, w, h, t, bt0, A, (i) => { const [x, y, z] = bear.anchors[i]; return P(x, y, z); });
+        }
         // The lost star, on its journey (see lostStarPos).
         const L = lostStarPos(local, w, h, P);
         const trail = L.moving > 0.05 ? [6, 5, 4, 3, 2, 1].map((j) => lostStarPos(local - j * 0.07, w, h, P).pos) : null;
@@ -250,8 +299,11 @@ export default {
       case 'rightStrip':
         skyBase(zoneId, ctx, w, h, soft);
         stripSnow(ctx, w, h, soft, (0.6 * sky + 0.2) * (1 - 0.6 * ride(local).e), A);
-        // the meteor shower carries on round the corner
+        // the meteor shower carries on round the corner; between rides, a slow meteor now and then
         shootingStars(ctx, w, h, t, { every: 1.3, dur: 0.7, seed: 41, alpha: A * 0.8 * ride(local).e, area: [0, 0, 1, 0.5] });
+        shootingStars(ctx, w, h, t, { every: 4.5, dur: 1, seed: 43, alpha: A * 0.6 * sky * (1 - ride(local).e), area: [0, 0, 1, 0.45] });
+        // WP-24b: a telescope watching the sky, its lens glinting
+        stripTelescope(ctx, w, h, t, { alpha: A * clamp(local / 4), k: pixelAspect() });
         break;
     }
   },

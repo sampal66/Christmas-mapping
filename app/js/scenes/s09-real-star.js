@@ -3,7 +3,8 @@
 // face. The timeline loops [hold-start, hold-end] until the operator taps Continue (TREATMENT §05).
 // Everything inside the loop repeats with a period that divides LOOP exactly, so the seam is invisible.
 import { BEATMAPS } from './beatmaps.js';
-import { cueSheet, beatGrid, projectedStar, starHalo, twinkleStars, easeInOutSine, prog } from '../fx/index.js';
+import { cueSheet, beatGrid, projectedStar, starHalo, twinkleStars, megaTree, easeInOutSine, prog } from '../fx/index.js';
+import { stripStarArrow, pixelAspect } from '../fx/strip.js';
 import { skyBase } from './common.js';
 
 const LOOP = 12;                            // seconds per loop pass = 6 bars of 4/4 at 120 bpm = one Twinkle melody pass
@@ -30,7 +31,7 @@ export default {
   // Offsets within the scene; index.js turns them into a timeline hold point.
   hold: { loop: [C.at('hold'), C.at('out')] },
   zones: ['star', 'backdrop', 'rightStrip', 'wall', 'tree'],
-  draw(zoneId, ctx, w, h, t, local) {
+  draw(zoneId, ctx, w, h, t, local, env) {
     // Loop-relative beat time: warp() advances exactly LOOP per loop pass, so periodic motion still lines up.
     const lt = B.warp(local) - B.warp(C.at('hold'));
     const bar = B.barPulse(local);           // once per bar: the halo breathes with the waltz
@@ -46,14 +47,23 @@ export default {
         break;
       }
       case 'wall':
+        skyBase(zoneId, ctx, w, h, lt, { level, period: LOOP, stars: 0.8 });
+        break;
       case 'rightStrip':
         skyBase(zoneId, ctx, w, h, lt, { level, period: LOOP, stars: 0.8 });
+        // WP-24b: a soft gold arrow of stars round the corner, pointing to the tree (chase every 3 s: divides LOOP)
+        stripStarArrow(ctx, w, h, lt, { alpha: 0.75 * easeInOutSine(prog(local, 5, 8)), per: 3, k: pixelAspect() });
         break;
       case 'backdrop':
         twinkleStars(ctx, w, h, lt, { seed: 49, density: 0.2, alpha: 0.5 * level, period: LOOP });
         break;
       case 'tree':
-        break;                                // dark on purpose
+        // Dark on purpose (no one lit in the face), except (WP-24b) one soft gold ring of light rising up the cone
+        // toward the topper every 4 s during the hold (3 per loop pass, seamless); it fades out before the top 30 %.
+        megaTree(ctx, w, h, lt, { alpha: 0.4 * easeInOutSine(prog(local, 6, 9)), size: 0.85, mask: env?.zone?.mask, gain: 0.3, layers: [
+          { pattern: 'rise', params: { period: 4, width: 0.07, clear: 0.3 }, colors: ['gold', 'candle'], alpha: 1 },
+        ] });
+        break;
     }
   },
 };

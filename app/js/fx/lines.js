@@ -45,7 +45,7 @@ export function edgeTrace(ctx, w, h, t, opts = {}) {
 }
 
 /** Fits a box of the given aspect (w/h) inside [u0, v0, u1, v1] of a w×h zone; returns pixel rect. */
-function fitBox(aspect, w, h, [u0, v0, u1, v1]) {
+export function fitBox(aspect, w, h, [u0, v0, u1, v1]) {
   const bw = (u1 - u0) * w, bh = (v1 - v0) * h;
   if (!aspect) return [u0 * w, v0 * h, bw, bh];
   let fw = bw, fh = bw / aspect;

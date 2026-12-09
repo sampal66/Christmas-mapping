@@ -330,15 +330,17 @@ export const STAGE_ZONES = ['box1', 'box2'];
 
 /**
  * WP-20: a story scene's box face: the warm rooms and the pets standing in its windows (and its door), laid out in
- * this zone's own px. opts go to drawPets (inAt, outAt, override(L)); returns the layout, or null for other zones.
+ * this zone's own px. opts go to drawPets (inAt, outAt, override(L)); room: window-light factor; closedDoor: the door
+ * shut and lit. Returns the layout, or null for other zones.
  * Call the returned L.frames() last (after a guest in the door), to draw the window frames over them.
  */
-export function stagePets(zoneId, ctx, w, h, t, env, tracks, local, { alpha = 1, override, ...opts } = {}) {
+export function stagePets(zoneId, ctx, w, h, t, env, tracks, local, { alpha = 1, override, room = 1, closedDoor = false, ...opts } = {}) {
   if (!STAGE_ZONES.includes(zoneId)) return null;
   const L = stageLayout(env, w, h);
-  storyRooms(ctx, L, t, alpha, zoneId);
+  storyRooms(ctx, L, t, alpha * room, zoneId);                 // room < 1: softer window light (s08's lullaby)
   drawPets(ctx, L, tracks, local, { ...opts, override: typeof override === 'function' ? override(L) : override, zone: zoneId });
-  L.frames = () => stageFrames(ctx, w, h, { box: zoneId, face: 'front', alpha });   // after any guest in the door
+  // after any guest in the door; closedDoor: the door shut and lit (s08, WP-24b)
+  L.frames = () => stageFrames(ctx, w, h, { box: zoneId, face: 'front', alpha, closedDoor, t });
   return L;
 }
 

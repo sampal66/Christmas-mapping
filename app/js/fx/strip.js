@@ -405,3 +405,154 @@ export function stripFrostWindow(ctx, w, h, t, { alpha = 1, show = 1, frostK = 0
     }
   });
 }
+
+/**
+ * s06 (WP-24b): a tall telescope silhouette on its tripod at the foot of the strip, tilted up toward the wall's sky;
+ * its lens catches a slow glint now and then (one soft swell every `every` s: far under the flash limit).
+ */
+export function stripTelescope(ctx, w, h, t, { alpha = 1, every = 6.5, k = 1 } = {}) {
+  if (alpha <= 0.01) return;
+  const u = h * 0.01, base = [w * 0.62, h * 0.93], head = [w * 0.6, h * 0.66];
+  const tilt = -0.95;                                       // radians: up and to the left (toward the wall)
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const body = mix('night', 'ice', 0.12), rim = rgba('ice', 0.45);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // tripod legs (straight down, so the squash only needs the x of each foot)
+  ctx.strokeStyle = body; ctx.lineWidth = u * 0.9;
+  for (const dx of [-1, 0.15, 1]) {
+    ctx.beginPath(); ctx.moveTo(head[0], head[1]); ctx.lineTo(base[0] + dx * u * 6 * k, base[1]); ctx.stroke();
+  }
+  ctx.strokeStyle = rim; ctx.lineWidth = u * 0.25;
+  ctx.beginPath(); ctx.moveTo(head[0] + u * 0.3 * k, head[1]); ctx.lineTo(base[0] + u * 6.3 * k, base[1]); ctx.stroke();
+  squash(ctx, head[0], head[1], k, () => {
+    ctx.rotate(tilt);
+    // the tube: wider at the lens end, a dew cap, the eyepiece and the finder scope
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.moveTo(-u * 7, -u * 0.9); ctx.lineTo(u * 15, -u * 1.5); ctx.lineTo(u * 15, u * 1.5); ctx.lineTo(-u * 7, u * 0.9); ctx.closePath(); ctx.fill();
+    ctx.fillRect(u * 15, -u * 1.8, u * 3, u * 3.6);
+    ctx.fillRect(-u * 9, -u * 0.5, u * 2.2, u * 1);
+    ctx.fillRect(u * 4, -u * 2.4, u * 5, u * 0.7);
+    ctx.strokeStyle = rim; ctx.lineWidth = u * 0.22;
+    ctx.beginPath(); ctx.moveTo(-u * 7, -u * 0.9); ctx.lineTo(u * 15, -u * 1.5); ctx.lineTo(u * 18, -u * 1.8); ctx.stroke();
+    ctx.fillStyle = mix('night', 'ice', 0.25); ctx.beginPath(); ctx.arc(0, 0, u * 0.9, 0, TAU); ctx.fill();   // the mount
+  });
+  ctx.restore();
+  // the lens: a faint steady sheen and a slow glint swelling and fading (sin² over 1.6 s of every `every` s)
+  const lens = [head[0] + Math.cos(tilt) * u * 18 * k, head[1] + Math.sin(tilt) * u * 18];
+  const ph = ((t % every) + every) % every, glint = ph < 1.6 ? Math.sin(Math.PI * ph / 1.6) ** 2 : 0;
+  additive(ctx, alpha, () => {
+    ctx.globalAlpha = alpha * (0.35 + 0.65 * glint);
+    squash(ctx, lens[0], lens[1], k, () => {
+      dot(ctx, glowSprite('ice', 0.25), 0, 0, u * (2.5 + 3 * glint));
+      if (glint > 0.05) {
+        ctx.globalAlpha = alpha * glint * 0.8;
+        ctx.fillStyle = rgba('snow', 1);
+        for (const a of [0, Math.PI / 2]) { ctx.save(); ctx.rotate(a + 0.3); ctx.fillRect(-u * 7 * glint, -u * 0.08, u * 14 * glint, u * 0.16); ctx.restore(); }
+      }
+    });
+  });
+}
+
+/**
+ * s07 (WP-24b): icicle lights along the top of the strip: a fringe of icy drops of different lengths, a light running
+ * down each one in turn, and now and then a drop of light falling from a tip and fading.
+ */
+export function stripIcicles(ctx, w, h, t, { alpha = 1, n = 9, k = 1 } = {}) {
+  if (alpha <= 0.01) return;
+  const top = h * 0.035;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = rgba('ice', 0.5); ctx.lineWidth = h * 0.003;
+  ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(w, top); ctx.stroke();      // the wire
+  ctx.restore();
+  additive(ctx, alpha, () => {
+    const ice = glowSprite('ice', 0.3), snow = glowSprite('snow', 0.4);
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) / n * w, len = h * (0.05 + 0.07 * rand(i * 3.7 + 1));
+      // the icicle itself: a column of small faint lights
+      for (let j = 0; j < 6; j++) {
+        const y = top + len * (j / 5);
+        ctx.globalAlpha = alpha * 0.28 * (1 - j / 8);
+        dot(ctx, ice, x, y, h * (0.006 - 0.0007 * j));
+      }
+      // the running light: down the icicle once every `per` s, each icicle on its own phase
+      const per = 2.4 + rand(i + 20) * 1.6, q = (((t + rand(i + 7) * per) % per) + per) % per / per;
+      if (q < 0.7) {
+        const p = q / 0.7;
+        ctx.globalAlpha = alpha * Math.sin(Math.PI * p) * 0.9;
+        dot(ctx, snow, x, top + len * p, h * 0.007);
+      } else {
+        // the drip: falls a little way below the tip, fading
+        const p = (q - 0.7) / 0.3;
+        ctx.globalAlpha = alpha * (1 - p) * 0.7;
+        dot(ctx, ice, x, top + len + h * 0.08 * p * p, h * 0.005);
+      }
+    }
+  });
+}
+
+/**
+ * s08 (WP-24b): a row of lit candles on a sill low on the strip: warm, slow flames (gentle sway, no flicker faster
+ * than ≈1 Hz), wax drips and a soft pool of light on the sill.
+ */
+export function stripCandles(ctx, w, h, t, { alpha = 1, k = 1 } = {}) {
+  if (alpha <= 0.01) return;
+  const sill = h * 0.8, u = h * 0.01;
+  const CANDLES = [[0.2, 7], [0.38, 10], [0.56, 6], [0.74, 9], [0.9, 5.5]];
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = mix('sepia', '#140d08', 0.6); ctx.fillRect(0, sill, w, u * 1.4);
+  ctx.fillStyle = rgba('snow', 0.18); ctx.fillRect(0, sill, w, u * 0.3);
+  for (const [x, ht] of CANDLES) {
+    squash(ctx, x * w, sill, k, () => {
+      ctx.fillStyle = mix('snow', 'candle', 0.25, 0.85);
+      ctx.fillRect(-u * 1.1, -u * ht, u * 2.2, u * ht);
+      ctx.fillStyle = mix('snow', 'candle', 0.1, 0.6);
+      ctx.fillRect(-u * 1.1, -u * ht, u * 0.5, u * ht * 0.4);     // a wax drip
+      ctx.strokeStyle = rgba('night', 0.8); ctx.lineWidth = u * 0.15;
+      ctx.beginPath(); ctx.moveTo(0, -u * ht); ctx.lineTo(0, -u * (ht + 0.5)); ctx.stroke();
+    });
+  }
+  ctx.restore();
+  additive(ctx, alpha, () => {
+    ctx.globalAlpha = alpha * 0.35;
+    dot(ctx, glowSprite('candle', 0.15), w * 0.55, sill, h * 0.08);
+    CANDLES.forEach(([x, ht], i) => {
+      const sway = Math.sin(t * 0.9 + i * 1.3) * 0.12 + Math.sin(t * 1.7 + i) * 0.05;
+      const fy = sill - u * (ht + 1.4);
+      squash(ctx, x * w, fy, k, () => {
+        ctx.globalAlpha = alpha * (0.85 + 0.15 * Math.sin(t * 1.1 + i * 2));
+        dot(ctx, glowSprite('candle', 0.2), 0, 0, u * 4.5);
+        ctx.save(); ctx.rotate(sway);
+        ctx.fillStyle = rgba('gold', 0.9);
+        ctx.beginPath(); ctx.moveTo(0, -u * 1.5); ctx.quadraticCurveTo(u * 0.7, -u * 0.2, 0, u * 0.6); ctx.quadraticCurveTo(-u * 0.7, -u * 0.2, 0, -u * 1.5); ctx.fill();
+        ctx.fillStyle = rgba('snow', 0.9);
+        ctx.beginPath(); ctx.ellipse(0, u * 0.1, u * 0.25, u * 0.45, 0, 0, TAU); ctx.fill();
+        ctx.restore();
+      });
+    });
+  });
+}
+
+/**
+ * s09 (WP-24b): a soft gold arrow of stars on the strip pointing left, round the corner to the tree, while the
+ * operator puts the real star on; a gentle light chases along it toward the point every `per` s (per must divide the
+ * hold loop, so the seam stays invisible).
+ */
+export function stripStarArrow(ctx, w, h, t, { alpha = 1, per = 3, k = 1 } = {}) {
+  if (alpha <= 0.01) return;
+  const cy = h * 0.42, tip = [w * 0.12, cy], tail = w * 0.9, arm = w * 0.32;
+  const pts = [];
+  for (let i = 0; i <= 7; i++) pts.push([tail - (tail - tip[0]) * (i / 7), cy, i / 7]);                 // shaft
+  for (let i = 1; i <= 3; i++) for (const s of [-1, 1]) pts.push([tip[0] + arm * (i / 3), cy + s * arm * 0.6 * (i / 3) / k, 1 - i / 9]);   // head
+  const q = (((t / per) % 1) + 1) % 1;
+  additive(ctx, alpha, () => {
+    const g = glowSprite('gold', 0.3);
+    for (const [x, y, p] of pts) {
+      const chase = Math.exp(-(((p - q * 1.2 + 0.1) / 0.12) ** 2));
+      ctx.globalAlpha = alpha * (0.4 + 0.5 * chase);
+      dot(ctx, g, x, y, h * (0.008 + 0.004 * chase));
+    }
+  });
+}
