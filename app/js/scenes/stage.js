@@ -57,7 +57,6 @@ const FRAME = {
   's07-pooh-hold': [0.84, 0.989, 0.47, 0.786], 's07-pooh-wave': [0.872, 0.987, 0.467, 0.801],   // s07 passes the pot as anchor
   // WP-14b public-domain guests (first frame; the gingerbread run is wide because he runs off to the right).
   's04-nutcracker-march': [0.459, 0.998, 0.589], 's04-gingerbread-run': [0.274, 0.952, 1.378],
-  's08-velveteen-rabbit': [0.495, 0.998, 0.611], 's10-rabbit-wave': [0.514, 0.998, 0.533],
 };
 /**
  * The guests' sizes, relative to Connor like PET_SIZE (WP-14b): the toy rabbit and the small rabbit sit between the cats
@@ -84,7 +83,6 @@ const REACH = {
   's10-orion-wave': [0.778, 0.63], 's03-gandalf-ready': [0.693, 0.677], 's05-orion-yawn': [0.664, 0.496],
   'pet-alaska-lookloop': [0.495, 0.46], 'pet-connor-lookloop': [0.566, 0.552],
   'pet-gandalf-lookloop': [0.844, 0.563], 'pet-orion-lookloop': [0.742, 0.546], 's05-connor-peek': [0.601, 0.68],
-  's08-velveteen-rabbit': [0.301, 0.307], 's10-rabbit-wave': [0.275, 0.26],
 };
 
 export const idleOf = (p) => `pet-${p}-idle`;
@@ -204,7 +202,7 @@ export function towerRow(L, items) {
  *
  * WP-16 (owner: Alaska stood behind Connor's tail): every slot is laid out from the characters' widest reach (REACH),
  * so nobody overlaps a neighbour in any clip. Floor, left → right between the tree's right edge and the big box: Alaska,
- * Connor, packed toward the box (gaps ≤ MAX_GAP). Tower top: Orion, the guest spot (s08 Velveteen, s10 rabbit),
+ * Connor, packed toward the box (gaps ≤ MAX_GAP). Tower top: Orion, the guest spot (the door),
  * Gandalf, the chimney. `margin` reports the spare px on each row.
  */
 const MAX_GAP = 0.15;                                        // of Connor's height

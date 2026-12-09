@@ -65,6 +65,101 @@ export function stripFallingStar(ctx, w, h, age, { alpha = 1, dur = 2.6, linger 
   });
 }
 
+// s04 (WP-24a, REVIEW B6): a toy shelf on the side wall. Two warm wooden shelves, three toys on each; on every pop a
+// toy hops off (a little jump, then it tumbles down the strip into the toy rain) and a fresh one twinkles back in 4 s
+// later. `pops`: the scene's pop times (s); `beat` 0..1 makes the toys bob. Time-based: `local` = scene seconds.
+const SHELF = [['nutcracker', 'giftGreen', 'train'], ['bell', 'yarn', 'honeyPot']];
+export function stripToyShelf(ctx, w, h, local, { alpha = 1, pops = [], beat = 0, k = 1 } = {}) {
+  if (alpha <= 0.01) return;
+  const P = [...pops].sort((a, b) => a - b);
+  const size = Math.min(h * 0.05, (w / k) * 0.24);
+  SHELF.forEach((row, r) => {
+    const y = h * (0.4 + 0.24 * r);
+    // the plank and two brackets, lit softly from above
+    squash(ctx, w / 2, y, k, () => {
+      const pw = Math.min(w / k * 0.86, size * 4.2), th = size * 0.14;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = mix('#7a4a26', 'candle', 0.15); ctx.fillRect(-pw / 2, 0, pw, th);
+      ctx.fillStyle = rgba('candle', 0.7); ctx.fillRect(-pw / 2, 0, pw, th * 0.25);
+      ctx.fillStyle = mix('#5a3418', 'candle', 0.1);
+      for (const s of [-0.32, 0.32]) { ctx.beginPath(); ctx.moveTo(s * pw, th); ctx.lineTo(s * pw, th + size * 0.45); ctx.lineTo(s * pw + Math.sign(s) * -size * 0.3, th); ctx.closePath(); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    });
+    row.forEach((name, i) => {
+      const n = r * 3 + i;
+      // the latest pop that belongs to this toy (pops are dealt round the six toys)
+      let age = Infinity;
+      P.forEach((t, j) => { if ((j * 4 + 1) % 6 === n && local >= t) age = local - t; });
+      const x = w * (0.5 + (i - 1) * 0.26), y0 = y - size * 0.45;
+      const back = clamp((age - 4) / 0.5);
+      if (age < 4) {
+        // hop off: up, out and down the strip, turning, fading near the bottom
+        const vx = (i - 1 || 0.6) * w * 0.12, up = size * 1.4, g = h * 1.6;
+        const yy = y0 - Math.sqrt(2 * g * up) * age + 0.5 * g * age * age;
+        const a = alpha * clamp(1 - (yy - h * 0.85) / (h * 0.12));
+        if (a > 0.01) squash(ctx, x + vx * Math.min(age, 1.2), yy, k, () => drawToy(ctx, name, 0, 0, size, age * 4 * (i - 1 || 1), a));
+        if (age < 0.4) additive(ctx, alpha * (1 - age / 0.4), () => squash(ctx, x, y0, k, () => dot(ctx, glowSprite('gold', 0.3), 0, 0, size * 0.7)));
+        return;
+      }
+      const bob = 1 + 0.04 * beat;
+      squash(ctx, x, y0 - size * 0.02 * beat, k, () => drawToy(ctx, name, 0, 0, size * bob * (age === Infinity ? 1 : easeInOutSine(back)), 0, alpha));
+      if (back > 0 && back < 1) additive(ctx, alpha * Math.sin(back * Math.PI), () => squash(ctx, x, y0, k, () => dot(ctx, glowSprite('snow', 0.3), 0, 0, size * 0.6)));
+    });
+  });
+}
+
+/**
+ * s03 (WP-24a, REVIEW B6): a garland swag along the top of the side wall, with bulbs drooping from it on short wires.
+ * `sway` (signed, ≈ −1..1) swings the bulbs and lifts the swag a little: the scene feeds it a damped wobble when the
+ * star brushes past and when it escapes. The bulbs glow softly (no blinking).
+ */
+const BULBS = ['cranberry', 'gold', 'ice', 'rose', 'pine', 'gold', 'cranberry'];
+export function stripGarland(ctx, w, h, t, { alpha = 1, sway = 0, k = 1 } = {}) {
+  if (alpha <= 0.01) return;
+  const y0 = h * 0.07, sag = h * (0.06 - 0.008 * sway);
+  const at = (u) => {
+    // two scallops across the strip, hooked at both edges and in the middle
+    const s = (u * 2) % 1;
+    return [u * w, y0 + sag * Math.sin(Math.PI * s) + h * 0.012 * Math.sin(u * 9 + t * 0.4)];
+  };
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const line = (wd, col) => {
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i++) { const [x, y] = at(i / 40); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.stroke();
+  };
+  line(h * 0.03, mix('pine', '#0b1a10', 0.45));
+  line(h * 0.018, rgba('pine', 0.9));
+  ctx.setLineDash([h * 0.004, h * 0.009]); line(h * 0.026, mix('pine', 'snow', 0.35, 0.6)); ctx.setLineDash([]);
+  ctx.restore();
+  // hooks (tiny gold glints) and the bulbs
+  additive(ctx, alpha, () => {
+    const sg = glowSprite('gold', 0.3);
+    for (const u of [0, 0.5, 1]) { const [x, y] = at(u); squash(ctx, Math.min(w - 2, Math.max(2, x)), y, k, () => dot(ctx, sg, 0, 0, h * 0.01)); }
+    for (let i = 0; i < 12; i++) { const [x, y] = at((i + 0.5) / 12); ctx.globalAlpha = alpha * (0.35 + 0.25 * Math.sin(t * 1.3 + i * 2.1)); squash(ctx, x, y - h * 0.006, k, () => dot(ctx, sg, 0, 0, h * 0.005)); }
+  });
+  BULBS.forEach((col, i) => {
+    const u = (i + 0.5) / BULBS.length, [x, y] = at(u);
+    const len = h * (0.025 + 0.012 * (i % 2));
+    const ang = sway * 0.55 * Math.cos(i * 1.7) + 0.05 * Math.sin(t * 0.9 + i);
+    squash(ctx, x, y, k, () => {
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = mix('pine', 'snow', 0.2, 0.8); ctx.lineWidth = h * 0.002;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, len); ctx.stroke();
+      ctx.fillStyle = mix('gold', '#4a3a20', 0.4); ctx.fillRect(-h * 0.005, len - h * 0.002, h * 0.01, h * 0.008);
+      const r = h * 0.011;
+      ctx.beginPath(); ctx.ellipse(0, len + h * 0.006 + r, r * 0.8, r * 1.1, 0, 0, TAU);
+      ctx.fillStyle = mix(col, 'snow', 0.15); ctx.fill();
+      additive(ctx, alpha * (0.75 + 0.25 * Math.sin(t * 0.7 + i)), () => dot(ctx, glowSprite(col, 0.25), 0, len + h * 0.006 + r, r * 3));
+      ctx.restore();
+    });
+  });
+}
+
 /** s04: a soft rain of small toys sliding slowly down the strip, turning gently. `level` 0..1 sets how many fall. */
 export function stripToyRain(ctx, w, h, t, { alpha = 1, level = 1, k = 1 } = {}) {
   const n = Math.round(9 * level);

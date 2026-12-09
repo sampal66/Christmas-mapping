@@ -6,10 +6,11 @@ import { rand, clamp, glowSprite, dot, additive, glowStroke, easeOutBack } from 
  * Box face sequencer: the face is split into a grid whose cells light in turn on the beat, with a soft decay
  * (never a hard on/off), plus a ribbon cross and a glowing outline. The ribbon sits at the centre of every face, so
  * it lines up across the box's corner. opts: beats (beatGrid), shift (s), level 0..1, face ('front' | 'side'),
- * colors, ribbon (token), grid (cells per side), mode ('cells' | 'all' | 'outline'), seed.
+ * colors, ribbon (token), ribbonLevel (0..1: the cross slackens while a bow is untied, fx/bows.js), grid (cells per
+ * side), mode ('cells' | 'all' | 'outline'), seed.
  */
 export function boxFaces(ctx, w, h, t, opts = {}) {
-  const { beats, shift = 0, colors = ['plum', 'cranberry'], ribbon = 'gold', grid = 2, mode = 'cells', seed = 1, face = 'front' } = opts;
+  const { beats, shift = 0, colors = ['plum', 'cranberry'], ribbon = 'gold', grid = 2, mode = 'cells', seed = 1, face = 'front', ribbonLevel = 1 } = opts;
   // The side face is shaded a little darker, so the tower reads as a solid 3D object.
   const level = (opts.level ?? 1) * (face === 'side' ? 0.72 : 1);
   if (level <= 0 || !beats) return;
@@ -36,7 +37,7 @@ export function boxFaces(ctx, w, h, t, opts = {}) {
     }
     // ribbon cross
     const rw = Math.max(10, w * 0.1);
-    ctx.fillStyle = rgba(ribbon, 0.55 + 0.25 * decay);
+    ctx.fillStyle = rgba(ribbon, (0.55 + 0.25 * decay) * ribbonLevel);
     ctx.fillRect(w / 2 - rw / 2, 0, rw, h);
     ctx.fillRect(0, h / 2 - rw / 2, w, rw);
     ctx.beginPath(); ctx.rect(4, 4, w - 8, h - 8);

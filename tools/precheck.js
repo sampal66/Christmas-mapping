@@ -52,7 +52,7 @@ canvas.zone{position:absolute;left:0;top:0;transform-origin:0 0}</style><body><d
 async function pageSetup(saved = null) {
   const PETS = ['alaska', 'connor', 'orion', 'gandalf'];
   // WP-14b: the public-domain guests get the same placement checks as the pets (their clip ids carry their name).
-  const GUESTS = ['nutcracker', 'gingerbread', 'velveteen', 'rabbit'];
+  const GUESTS = ['nutcracker', 'gingerbread'];
   const { scenes } = await import('/js/scenes/index.js');
   const { defaultLayout } = await import('/js/layout.js');
   const { cssMatrixForQuad, stageToUnit, unitToStage } = await import('/js/homography.js');
@@ -317,6 +317,8 @@ async function contactSheet(browser, scene, frames, file) {
         fs.writeFileSync(file, await page.locator('#stage').screenshot());
         console.log(path.relative(ROOT, file));
       }
+      // snaps skip the report, so say here if a scene threw or logged an error while drawing them
+      for (const e of [...consoleErrors, ...(await page.evaluate(() => window.__pc.errors || []))]) console.log(`console error: ${e}`);
       await browser.close(); server.close(); return;
     }
 
@@ -329,7 +331,7 @@ async function contactSheet(browser, scene, frames, file) {
       // frozen pets: a once-and-hold clip sitting on its last frame (a still picture on the wall)
       const run = {};
       recs.forEach((frame, k) => {
-        for (const p of [...PETS, 'pooh', 'nutcracker', 'gingerbread', 'velveteen', 'rabbit']) {
+        for (const p of [...PETS, 'pooh', 'nutcracker', 'gingerbread']) {
           const r = frame.find((x) => x.drawn && x.alpha > 0.5 && x.id.includes(`-${p}-`));
           const key = `${s.id}|${p}`;
           if (r?.held) { (run[key] ||= { from: ts[k], id: r.id }).to = ts[k] + SAMPLE; }
