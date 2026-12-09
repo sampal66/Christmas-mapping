@@ -21,4 +21,4 @@ export * from './toys.js';
 export * from './mickey-film.js';
 export * from './portrait-swarm.js';
 export * from './pet-portraits.js';
-export * from './cow-portrait.js';
+export * from './great-bear.js';

@@ -74,6 +74,13 @@ export const TREE_PATTERNS = {
     const front = 1.08 - 1.16 * q, x = (k - front) / (P.edge ?? 0.08);
     return [x >= 1 ? 1 : x <= 0 ? 0 : x * x * (3 - 2 * x), P.color ?? 0];
   },
+  // rise (WP-24b, s09): one soft ring climbing from the base toward the tip every P.period s, fading out before the
+  // top P.clear of the tree (the topper, where the real star goes, and the faces of whoever is placing it stay dark).
+  rise: (u, k, t, P) => {
+    const front = 1.05 - 1.1 * frac(t / (P.period ?? 4)), d = (k - front) / (P.width ?? 0.07);
+    const clear = P.clear ?? 0.3, fade = clamp((k - clear) / 0.2) * clamp((1.05 - k) / 0.15);
+    return [Math.exp(-d * d) * fade, 0];
+  },
   // heartbeat: the whole tree glows lub-dub (P.period s per beat), warmest low down: the tender bars.
   heartbeat: (u, k, t, P) => {
     const ph = frac(t / (P.period ?? 1)), g = (c) => Math.exp(-(((ph - c) / 0.06) ** 2));

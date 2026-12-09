@@ -89,9 +89,12 @@ Generated 2026-11-17 for this show; original recordings, owned by the account ho
 |---|---|---|---|
 | `app/js/fx/pet-portraits.js` | derived from `assets/characters/<pet>/start-standing.jpg` (our own generated art, above) by `tools/portrait.js` | as the source art | light points only |
 | `app/js/scenes/family-portrait.js` | derived from one family photo supplied by the owner (not in the repo) by `tools/portrait.js` | owner's own; published at the owner's request (2026-11-18) | light points only; the photo was processed in a scratch folder and not kept |
-| `app/js/fx/cow-portrait.js` | derived from `assets/characters/cow/cow-moon.svg`, an original drawing made in code for this project (WP-13b) of *Hey Diddle Diddle* (public-domain nursery rhyme) | our own work | light points only; no copied art |
+| ~~`app/js/fx/cow-portrait.js`~~ (deleted in WP-24b, 2026-12-09: the cow left the show; the SVG stays as source art) | derived from `assets/characters/cow/cow-moon.svg`, an original drawing made in code for this project (WP-13b) of *Hey Diddle Diddle* (public-domain nursery rhyme) | our own work | light points only; no copied art |
+
+| `app/js/fx/great-bear.js` (s06 Great Bear) | original drawing made in code for this project (WP-24b) in the manner of Sidney Hall's *Urania's Mirror* (1824, public domain) Ursa Major plate; star positions are the real constellation (facts, not art) | our own work | the plate itself was not downloaded (blocked in the build session); it can replace the code drawing later as `app/assets/atlas/ursaMajor.png`, cut out like the other cards |
 
 ## Changelog
+- **2026-12-09** — WP-24b: cow-portrait.js deleted; the s06 Great Bear figure (drawn in code).
 - **2026-12-06** — WP-21: s05 Mickey drawn in code after the 1928 design (star swarm removed).
 - **2026-11-20** — WP-15: Twinkle (s09), the Nutcracker march and Gingerbread hop sound effects.
 - **2026-11-19** — WP-13b: the cow over the moon (original SVG → star swarm).

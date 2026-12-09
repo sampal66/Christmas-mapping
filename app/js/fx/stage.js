@@ -241,10 +241,52 @@ export function cottageFace(ctx, w, h, t, opts = {}) {
 
 /** WP-20: the frames, sills and the open door leaf of a face's stage openings, drawn over the rooms and pets
  *  (scenes/stage.js stagePets). */
-export function stageFrames(ctx, w, h, { box = 'box1', face = 'front', alpha = 1 } = {}) {
+export function stageFrames(ctx, w, h, { box = 'box1', face = 'front', alpha = 1, closedDoor = false, t = 0 } = {}) {
   if (alpha <= 0.002) return;
   const m = Math.min(w, h);
-  for (const it of COTTAGE[box]?.[face] || []) if (it.stage) stageOpening(ctx, w, h, it, alpha, m);
+  for (const it of COTTAGE[box]?.[face] || []) {
+    if (!it.stage) continue;
+    if (it.door && closedDoor) closedDoorLeaf(ctx, w, h, it, alpha, m, t);
+    else stageOpening(ctx, w, h, it, alpha, m);
+  }
+}
+
+/**
+ * WP-24b (s08): the cottage door shut for the night and lit: the green leaf filling the arch, its panels, a warm
+ * fanlight glowing in the arch, a line of light under it and a little lantern glow beside it, breathing slowly.
+ */
+function closedDoorLeaf(ctx, w, h, it, alpha, m, t) {
+  const [u0, v0, u1, v1] = it.door, x = u0 * w, y = v0 * h, ww = (u1 - u0) * w, hh = (v1 - v0) * h, r = ww / 2;
+  const breathe = 0.85 + 0.15 * Math.sin(t * 0.8);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.beginPath(); ctx.moveTo(x, y + hh); ctx.lineTo(x, y + r); ctx.arc(x + r, y + r, r, Math.PI, 0); ctx.lineTo(x + ww, y + hh); ctx.closePath();
+  ctx.fillStyle = mix('pine', '#0d1410', 0.55); ctx.fill();
+  ctx.strokeStyle = rgba('sepia', 0.65); ctx.lineWidth = Math.max(2, m * 0.014); ctx.stroke();
+  // the fanlight: the arch above the leaf, warm glass with three glazing bars
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(x + ww * 0.08, y + r); ctx.arc(x + r, y + r, r * 0.84, Math.PI, 0); ctx.closePath(); ctx.clip();
+  ctx.fillStyle = mix('candle', 'gold', 0.4, 0.85 * breathe); ctx.fillRect(x, y, ww, r);
+  ctx.strokeStyle = rgba('sepia', 0.7); ctx.lineWidth = Math.max(1.5, m * 0.008);
+  for (const a of [0.25, 0.5, 0.75]) { ctx.beginPath(); ctx.moveTo(x + r, y + r); ctx.lineTo(x + r - Math.cos(Math.PI * a) * r, y + r - Math.sin(Math.PI * a) * r); ctx.stroke(); }
+  ctx.restore();
+  ctx.strokeStyle = rgba('sepia', 0.65); ctx.lineWidth = Math.max(2, m * 0.01);
+  ctx.beginPath(); ctx.moveTo(x, y + r); ctx.lineTo(x + ww, y + r); ctx.stroke();
+  // two raised panels
+  ctx.strokeStyle = mix('pine', 'snow', 0.25, 0.6); ctx.lineWidth = Math.max(1.5, m * 0.006);
+  ctx.strokeRect(x + ww * 0.18, y + r + hh * 0.08, ww * 0.64, (hh - r) * 0.34);
+  ctx.strokeRect(x + ww * 0.18, y + r + (hh - r) * 0.5, ww * 0.64, (hh - r) * 0.38);
+  ctx.fillStyle = rgba('gold', 0.8);
+  ctx.beginPath(); ctx.ellipse(x + ww * 0.8, y + hh * 0.62, ww * 0.045, hh * 0.022, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  additive(ctx, Math.min(1, alpha), () => {
+    ctx.globalAlpha = Math.min(1, alpha) * 0.5 * breathe;
+    dot(ctx, glowSprite('candle', 0.2), x + r, y + r * 0.6, r * 1.3);           // the fanlight's glow
+    ctx.globalAlpha = Math.min(1, alpha) * 0.45 * breathe;
+    ctx.fillStyle = rgba('candle', 1); ctx.fillRect(x + ww * 0.06, y + hh - Math.max(2, hh * 0.012), ww * 0.88, Math.max(2, hh * 0.012));   // light under the door
+    ctx.globalAlpha = Math.min(1, alpha) * 0.6 * breathe;
+    dot(ctx, glowSprite('candle', 0.25), x + ww * 1.12, y + hh * 0.42, ww * 0.22);   // the lantern beside it
+  });
 }
 
 /**
@@ -326,4 +368,52 @@ export function chimneyPuff(ctx, w, h, t, { x, y, size, alpha = 1 }) {
       ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2);
     }
   });
+}
+
+/**
+ * WP-24b (s08): a baby's lullaby mobile turning slowly above the cottage: a thread from the top of the wall, a small
+ * crossbar ring, and a crescent moon, stars and little clouds on threads of different lengths, going round in 3D (the
+ * far ones smaller and dimmer). x, y: where the ring hangs (px); size: the ring's radius (px); t: seconds.
+ */
+export function lullabyMobile(ctx, x, y, t, { size = 80, alpha = 1, turn = 0.22 } = {}) {
+  if (alpha <= 0.01) return;
+  const ITEMS = [['moon', 1.0], ['star', 0.7], ['cloud', 0.85], ['star', 1.15], ['cloud', 0.6], ['star', 0.95]];
+  const ry = size * 0.22, sway = Math.sin(t * 0.5) * size * 0.04;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = rgba('snow', 0.35); ctx.lineWidth = Math.max(1, size * 0.012);
+  ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + sway, y); ctx.stroke();
+  const items = ITEMS.map(([kind, len], i) => {
+    const a = t * turn + (i / ITEMS.length) * Math.PI * 2;
+    return { kind, i, z: Math.sin(a), px: x + sway + Math.cos(a) * size, py: y + Math.sin(a) * ry, len: len * size };
+  }).sort((p, q) => p.z - q.z);
+  const ring = () => { ctx.strokeStyle = rgba('gold', 0.55); ctx.lineWidth = Math.max(1.5, size * 0.03); ctx.beginPath(); ctx.ellipse(x + sway, y, size, ry, 0, 0, Math.PI * 2); ctx.stroke(); };
+  let ringDrawn = false;
+  for (const it of items) {
+    if (!ringDrawn && it.z > 0) { ring(); ringDrawn = true; }
+    const f = 0.8 + 0.2 * it.z, a = alpha * (0.6 + 0.4 * (it.z + 1) / 2), s = size * 0.36 * f;
+    const bob = Math.sin(t * 0.9 + it.i * 1.7) * size * 0.03, ix = it.px, iy = it.py + it.len + bob;
+    ctx.globalAlpha = a * 0.5;
+    ctx.strokeStyle = rgba('snow', 0.5); ctx.lineWidth = Math.max(1, size * 0.01);
+    ctx.beginPath(); ctx.moveTo(it.px, it.py); ctx.lineTo(ix, iy - s * 0.7); ctx.stroke();
+    ctx.globalAlpha = a;
+    ctx.save(); ctx.translate(ix, iy); ctx.rotate(Math.sin(t * 0.7 + it.i) * 0.15);
+    if (it.kind === 'moon') {
+      ctx.fillStyle = mix('candle', 'snow', 0.5);
+      ctx.beginPath(); ctx.arc(0, 0, s, 0, Math.PI * 2); ctx.arc(s * 0.45, -s * 0.2, s * 0.85, 0, Math.PI * 2, true); ctx.fill('evenodd');
+    } else if (it.kind === 'star') {
+      ctx.fillStyle = mix('gold', 'snow', 0.25);
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) { const r = k % 2 ? s * 0.42 : s * 0.9, q = -Math.PI / 2 + k * Math.PI / 5; ctx.lineTo(Math.cos(q) * r, Math.sin(q) * r); }
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillStyle = mix('snow', 'ice', 0.3);
+      ctx.beginPath(); ctx.arc(-s * 0.5, s * 0.1, s * 0.45, 0, Math.PI * 2); ctx.arc(0, -s * 0.15, s * 0.6, 0, Math.PI * 2); ctx.arc(s * 0.55, s * 0.12, s * 0.42, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    additive(ctx, a * 0.35, () => dot(ctx, glowSprite(it.kind === 'cloud' ? 'ice' : 'candle', 0.2), ix, iy, s * 2.2));
+  }
+  if (!ringDrawn) ring();
+  ctx.restore();
 }
