@@ -1,19 +1,20 @@
 // s04 · Cajas mágicas (1:15). Box chaos (owner, 2026-11-17): the pets have dived into the gift boxes to search for
 // the star, and a joyful mess of Christmas, pet and cameo objects bursts out on the music, in waves that build to
-// the finale: arcs, spins, bounces on the floor line, a pile-up, sparkles. Still no star. The boxes wobble, the lids
-// pop, ears and tails flick out (placeholders shaped for WP-04's "pets rummaging" clips); the faces still light to
+// the finale: arcs, spins, bounces on the floor line, a pile-up, sparkles. Still no star. The boxes wobble, their
+// bows untie and fly off (WP-24a: they replace the lids), ears and tails flick out (placeholders shaped for WP-04's "pets rummaging" clips); the faces still light to
 // the music, box 2 releases a jack-in-the-box spring of light; footlights chase (TREATMENT §04). The objects fly on
 // the wall zone (it spans the whole stage), so they can arc over the tree and land anywhere left of the tower.
 import { cueSheet, beatGrid, megaTree, boxFaces, boxOpen, wrapSweep, footlights, sparkleBurst, twinkleStars, snowfall, glowStroke, additive, clamp, easeInOutSine, easeOutBack, rand,
   glowSprite, dot } from '../fx/index.js';
-import { TOYS, TOY_NAMES, drawToy, tossSpec, tossAt, petPeek, giftLid, poof } from '../fx/toys.js';
-import { unitToStage, stageToUnit } from '../homography.js';
+import { TOYS, TOY_NAMES, drawToy, tossSpec, tossAt, petPeek, poof } from '../fx/toys.js';
+import { giftBow, ribbonLevel } from '../fx/bows.js';
+import { roomOf } from '../fx/spills.js';
 import { rgba } from '../palette.js';
 import { drawClip, EAR_FADE, preloadClips } from '../fx/clips.js';
 import { BEATMAPS } from './beatmaps.js';
 import { from, beatClock, boxFace, BOX_ZONES, skyBase } from './common.js';
 import { PERF } from '../perf.js';
-import { stripToyRain, pixelAspect } from '../fx/strip.js';
+import { stripToyRain, stripToyShelf, pixelAspect } from '../fx/strip.js';
 import { drawPetClip, aspectFix, frameReach, stageLayout } from './stage.js';
 
 const cues = [
@@ -61,6 +62,7 @@ const CLEARS = [C.at('cut'), C.at('out')];
 // Box wobbles (the s04-sfx-wobble hits at 3 / 8 / 11.5 s and after the cut) and big lid pops (on the bursts).
 const WOBBLES = [[3, 'box2'], [8, 'box1'], [11.5, 'box2'], [C.at('cut') + 1.2, 'box1'], [C.at('cut') + 4.8, 'box2'], [C.at('cut') + 8.4, 'box1'],
   ...WAVES.filter((w) => w.n >= 4).map((w) => [w.t, SOURCES[w.src][2]])].map(([t, b]) => [B.quantize(t), b]);
+// The pops: each box's bow unties and flies off, light pours from its seams (WP-24a; fx/bows.js).
 const POPS = { box1: [C.at('box1-open'), C.at('box2-open'), C.at('finale'), B.quantize(68.4)], box2: [C.at('box2-open'), C.at('finale') + B.beatLen, B.quantize(68.4)] };
 // Pets rummaging inside the boxes (WP-04): [kind, box zone, u, from, to, clip?]. Each peek plays its character clip
 // (cel animation on black, rising out of the box top); the code sprite `kind` is the fallback while a clip is missing.
@@ -85,14 +87,24 @@ const PEEKS = [
 const LOOPS = new Set(['s04-connor-tail', 's04-alaska-tail']);
 // WP-14b: public-domain toys come alive and stand on the tower top (cel clips, feet on the small box's top edge: the
 // big box's top is hidden under the small box, and the box zones draw over the wall). The Nutcracker
-// (Hoffmann 1816) marches out at box2-open (the small box's lid pops with the big one's) and salutes, then sinks back in before his salute would
-// freeze; the Gingerbread Man (folk tale, 1875) hops out of the small box at the finale, waves and runs off to the
-// right (his clip ends empty). h: body height in units of Connor's height (a toy nutcracker ≈ 0.6 of a husky, the
-// cookie man smaller). toy: code sprite drawn while the clip
-// is missing (the Gingerbread Man has none: the toy rain carries on without him).
+// (Hoffmann 1816) marches out at box2-open (the small box's bow flies off with the big one's) and salutes, then sinks
+// back in before his salute would freeze. h: body height in units of Connor's height (a toy nutcracker ≈ 0.6 of a
+// husky, the cookie man smaller). toy: code sprite drawn while the clip is missing.
+// WP-24a (REVIEW C s04): at the finale the two cross paths. The Nutcracker comes back on the right and marches left
+// (his clip marches facing left), the Gingerbread Man (folk tale, 1875) hops out on the left and waves at him; they
+// bow to each other, then the cookie runs off to the right past the Nutcracker (his clip's own run, which ends empty)
+// while the Nutcracker salutes him. move(age) → { u, time (clip s), tilt (rad round the feet, + leans right) }.
+const ease = easeInOutSine;
+// The clips run at show speed (holding a frame would make a playing video seek back and forth): the cookie's wave
+// ends ≈ 1.3 s in and his run starts ≈ 2 s in; the Nutcracker's march turns into his salute ≈ 1.5 s in.
+const BOW_AT = 1.15, BOW_LEN = 0.9;
+const bowTilt = (age) => Math.sin(Math.PI * clamp((age - BOW_AT) / BOW_LEN)) ** 2 * 0.3;
 const GUESTS = [
   { id: 's04-nutcracker-march', zone: 'box1', u: 0.42, at: C.at('box2-open'), h: 0.6, until: 6.6, toy: 'nutcracker' },
-  { id: 's04-gingerbread-run', zone: 'box1', u: 0.35, at: C.at('finale'), h: 0.42, until: 5.1, toy: null },
+  { id: 's04-nutcracker-march', zone: 'box1', at: C.at('finale'), h: 0.6, until: 6.2, toy: 'nutcracker', free: true,
+    move: (a) => ({ u: 0.86 - 0.28 * ease(clamp(a / BOW_AT)), time: a, tilt: -bowTilt(a) }) },
+  { id: 's04-gingerbread-run', zone: 'box1', at: C.at('finale'), h: 0.42, until: 5.0, toy: null,
+    move: (a) => ({ u: 0.22, time: a, tilt: bowTilt(a) }) },
 ];
 
 function seamBurst(ctx, w, h, k, color, alpha) {
@@ -111,7 +123,7 @@ function wobbleOf(local, box) {
   }
   return v;
 }
-function lidLift(local, box) {
+function popLift(local, box) {
   let v = 0;
   for (const t of POPS[box]) {
     const a = local - t;
@@ -120,6 +132,10 @@ function lidLift(local, box) {
   }
   return v;
 }
+
+// The little tower of toys: [toy, size factor], bottom up; STACK_H: share of its size each toy adds to the pile.
+const STACK = [['giftGreen', 1.15], ['train', 1], ['honeyPot', 0.95], ['giftBlue', 0.8], ['baubleGold', 0.75]];
+const STACK_H = { giftGreen: 0.78, giftBlue: 0.78, train: 0.6, honeyPot: 0.82, baubleGold: 0.8 };
 
 /** The objects, laid out once per wall size and box position (pure function of those, so frames are reproducible). */
 let toyCache = null;
@@ -150,6 +166,18 @@ function toysFor(env, w, h) {
       const end = Math.min(t0 + spec.rest + 4 + rand(sd + 0.8) * 3.5, clear + rand(sd + 0.9) * (clear === CLEARS[1] ? 2.5 : 1.2));
       list.push({ name, size, spec, end, glow: TOYS[name].glow });
     }
+  });
+  // WP-24a (REVIEW C s04): before the quiet restart five toys land one on another, a beat apart, into a small tower
+  // on the floor left of the boxes; it sparkles away with the rest at the cut.
+  const cut = C.at('cut'), sx = xMax - 0.06 * w;
+  let top = floorY;
+  STACK.forEach(([name, k], i) => {
+    const size = h * 0.1 * k, t0 = B.quantize(cut - 5.2 + i * B.beatLen * 2);
+    const rest = top - size * 0.42;
+    const [ox, oy] = [pts[i % 2 ? 'b2L' : 'b1'][0] * w, pts[i % 2 ? 'b2L' : 'b1'][1] * h];
+    const spec = tossSpec({ t0, x0: ox, y0: oy, xT: sx + (i % 2 ? -1 : 1) * size * 0.04, floor: rest, rise: h * 0.2, g, e: 0.12, spin: 0 });
+    list.push({ name, size, spec, end: cut + 0.15 + i * 0.12, glow: TOYS[name].glow });
+    top -= size * STACK_H[name];
   });
   toyCache = { key, list };
   return list;
@@ -182,56 +210,27 @@ function drawToys(ctx, w, h, local, env, pulse, alpha) {
   });
 }
 
-/**
- * The lid's three top corners in wall px: [far end of the side's top edge, shared front edge, far end of the front].
- * WP-19 (owner photo: a stray purple/blue rectangle above the top box, clipped): the lid used to take the side face's
- * corner 0 and fixed fallbacks, so on a hand-calibrated tower (side on the other side, a hidden or missing zone) it
- * could land as a loose quad above the box. Now it is built only from the real top edges, with the side matched to
- * whichever end of the front it shares, and skipped when a zone is missing.
- */
-// The lids (owner 2026-12-06: they looked odd). Only the small top box has one: the big box's top is under the small
-// box, so it bursts light from the seam instead (box zones). The lid is built in stage px and drawn on the wall AND
-// the right wall strip, so it runs on round the room corner the tower straddles instead of being cut there.
-function stageMap(env, w, h) {
-  const q = env?.zone?.quad;
-  if (!q || !env?.from) return null;
-  return {
-    S: (zone, u, v) => { const p = env.from(zone, u, v); return p && unitToStage(q, p[0], p[1]); },
-    Z: ([x, y]) => { const [u, v] = stageToUnit(q, x, y); return [u * w, v * h]; },
-  };
-}
-function lidCorners(M) {
-  const fl = M.S('box1', 0, 0), fr = M.S('box1', 1, 0);
-  if (!fl || !fr) return null;
-  const sl = M.S('box1Side', 0, 0), sr = M.S('box1Side', 1, 0);
-  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const near = d(fl, fr) * 0.25;
-  if (sl && sr) {
-    if (d(sr, fl) < near) return [sl, fl, fr];            // side on the left
-    if (d(sl, fr) < near) return [sr, fr, fl];            // side on the right
-  }
-  return [[fl[0], fl[1] - 1], fl, fr];
-}
-// Owner (2026-12-08): no lids in the box scenes; a replacement is being chosen (docs/work-packages/REVIEW-2026-12-08.md).
-// Kept behind a switch so the code is still there if a lid comes back.
-const SHOW_LID = false;
-function drawLid(ctx, w, h, local, env, alpha) {
-  if (!SHOW_LID) return;
-  const pop = lidLift(local, 'box1');
-  if (pop <= 0.01) return;
-  const M = stageMap(env, w, h), lid = M && lidCorners(M);
-  if (!lid) return;
-  const bl = M.S('box1', 0, 1), boxH = bl ? Math.hypot(bl[0] - lid[1][0], bl[1] - lid[1][1]) : 200;
-  const wob = wobbleOf(local, 'box1');
-  boxLidPop(ctx, M.Z, lid, boxH * (0.55 * pop + 0.05 * Math.abs(wob)), -0.07 * pop + 0.03 * wob, alpha);
-}
-function boxLidPop(ctx, Z, [A, B, Cc], lift, tilt, alpha) { giftLid(ctx, Z, A, B, Cc, lift, tilt, COLORS.box1[0], alpha); }
 
-/** Lids popping, ears and tails peeking: the pets are inside (wall zone, just above the box tops). */
+/**
+ * WP-24a: the two gift bows (fx/bows.js), in stage px so a bow flying off crosses the box faces, the wall and the
+ * side wall as one object. Each bow sits on its front face's ribbon cross (box 2's top is under box 1, and the pets
+ * peek out of box 1's top edge).
+ */
+function drawBows(ctx, w, h, local, env, alpha) {
+  const R = roomOf(env, w, h);
+  if (!R) return;
+  for (const [box, v, k, seed] of [['box2', 0.5, 0.27, 3], ['box1', 0.5, 0.3, 1]]) {
+    const P = R.at(box, 0.5, v), a = R.at(box, 0, 0.5), b = R.at(box, 1, 0.5);
+    if (!P || !a || !b) continue;
+    const s = Math.hypot(b[0] - a[0], b[1] - a[1]) * k;
+    giftBow(ctx, R, local, { P, s, pops: POPS[box], color: COLORS[box][box === 'box1' ? 1 : 0], lift: R.H * 0.4, wob: wobbleOf(local, box), seed, alpha });
+  }
+}
+
+/** Ears and tails peeking: the pets are inside (wall zone, just above the box tops). */
 function drawPets(ctx, w, h, local, env, t, alpha) {
   const P = (zone, u, v, fb) => { const [x, y] = from(env, zone, u, v, fb); return [x * w, y * h]; };
   const SL = stageLayout(env, w, h);                     // the story scenes' scale: same-size pets in every scene
-  drawLid(ctx, w, h, local, env, alpha);
   for (const [kind, zone, u, a, b, clipId = CLIP_OF[kind]] of PEEKS) {
     if (local < a - 0.2 || local > b + 0.4) continue;
     const box = zone.slice(0, 4);
@@ -253,16 +252,20 @@ function drawGuests(ctx, w, h, local, env, alpha) {
     const age = local - g.at;
     if (age < -0.4 || age > g.until + 0.5) continue;
     const up = clamp(Math.min(age / 0.4, (g.until + 0.4 - age) / 0.4));
-    if (up <= 0.01) { drawClip(ctx, g.id, age, { alpha: 0 }); continue; }             // loads and seeks it early
-    const [u, v] = from(env, g.zone, g.u, 0, [0.85, 0.6]);
+    if (up <= 0.01) { drawClip(ctx, g.id, Math.max(0, age), { alpha: 0 }); continue; }             // loads and seeks it early
+    const m = g.move ? g.move(age) : { u: g.u, time: age, tilt: 0 };
+    const [u, v] = from(env, g.zone, m.u, 0, [0.85, 0.6]);
     const SL = stageLayout(env, w, h);
     // On the real wall (owner layout 2026-12-06) the small box sits at the wall zone's right edge, past the room corner:
     // keep the whole frame on the wall, as the peeks do (the Gingerbread Man's wide run frame included).
     const hh = SL.H * SL.sizeAt(u * w, v * h) * g.h, [rl, rr] = frameReach({ H: hh, k }, g.toy || 'guest', g.id);
-    const x = Math.max(rl + w * 0.005, Math.min(u * w, w * 0.995 - rr)), y = v * h, dy = hh * (1 - easeOutBack(up)) * 1.05;
+    // free: a walker whose frame may reach past the corner; only its body (≈ ±0.3 H) is kept on the wall
+    const x = g.free ? Math.min(u * w, w * 0.995 - 0.3 * hh) : Math.max(rl + w * 0.005, Math.min(u * w, w * 0.995 - rr));
+    const y = v * h, dy = hh * (1 - easeOutBack(up)) * 1.05;
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, w, y); ctx.clip();
-    const ok = drawPetClip(ctx, { H: hh, k }, g.toy || 'guest', g.id, age, { x, y: y + dy, alpha });
+    if (m.tilt) { ctx.translate(x, y + dy); ctx.rotate(m.tilt); ctx.translate(-x, -(y + dy)); }
+    const ok = drawPetClip(ctx, { H: hh, k }, g.toy || 'guest', g.id, m.time, { x, y: y + dy, alpha });
     if (!ok && g.toy) drawToy(ctx, g.toy, x, y + dy - 0.5 * hh, hh, 0, alpha);
     ctx.restore();
   }
@@ -319,6 +322,7 @@ export default {
         drawToys(ctx, w, h, local, env, pulse, A);
         drawPets(ctx, w, h, local, env, t, A);
         drawGuests(ctx, w, h, local, env, A);
+        drawBows(ctx, w, h, local, env, A);              // a bow flying off passes in front of the peeking pets
         break;
       case 'box1': case 'box1Side': case 'box2': case 'box2Side': {
         // The tower: big box (box2) at the bottom, small box (box1) on top. Each box's front and side are
@@ -339,6 +343,7 @@ export default {
           mode: fin > 0 ? 'all' : 'cells',
           level: A * build * (opened ? 0.85 : 0.6 + 0.2 * clamp(local / 10)),
           seed: (f.top ? 1 : 2) + (f.face === 'side' ? 10 : 0),
+          ribbonLevel: ribbonLevel(local, POPS[f.box]),
         });
         // Light sweeps round the corner (side → front), one per bar; bottom and top travel in opposite
         // directions, so the tower seems to turn. Twice as often in the second sequence.
@@ -350,9 +355,10 @@ export default {
           wrapSweep(ctx, w, h, local, { p, face: f.face, color: f.top ? 'rose' : 'gold', alpha: A * build * (fin > 0 ? 0.4 : 0.7) });
         }
         boxOpen(ctx, w, h, bt, { open: (C.env(local, openCue, C.at(openCue) + 8, 0.6, 3) + 0.6 * fin) * (f.face === 'side' ? 0.7 : 1), color: COLORS[f.box][1], alpha: A * build });
-        // The big box can't lose its lid (the small box sits on it): its burst is light flooding out of the seam
-        if (!f.top) seamBurst(ctx, w, h, lidLift(local, 'box2'), COLORS.box2[1], A);
+        // As the bow flies off, light floods out of the box's top seam
+        seamBurst(ctx, w, h, popLift(local, f.box), COLORS[f.box][1], A * (f.face === 'side' ? 0.7 : 1));
         ctx.restore();
+        drawBows(ctx, w, h, local, env, A);
         break;
       }
       case 'tree': {
@@ -397,7 +403,9 @@ export default {
         const quiet = C.env(local, 'cut', 'finale', 1.5, 1.5);
         const level = clamp((local - C.at('box1-open')) / 4) * (0.65 + 0.35 * fin) * (1 - 0.6 * quiet);
         stripToyRain(ctx, w, h, soft, { alpha: A, level, k: pixelAspect(env, w, h) });
-        drawLid(ctx, w, h, local, env, A);              // the part of the lid past the room corner
+        // WP-24a: a toy shelf on the side wall; on every pop a toy hops off and joins the rain, then is restocked
+        stripToyShelf(ctx, w, h, local, { alpha: A, pops: [...POPS.box1, ...POPS.box2], beat: pulse, k: pixelAspect(env, w, h) });
+        drawBows(ctx, w, h, local, env, A);             // a bow flying past the room corner
         break;
       }
       case 'stage':

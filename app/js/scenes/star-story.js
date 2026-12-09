@@ -5,6 +5,7 @@
 // five-point star again (s07).
 import { projectedStar, starHalo, lostStar, starMorph, sparkleBurst, cometTail, easeInOutSine, clamp, prog } from '../fx/index.js';
 import { skyBase, from } from './common.js';
+import { roomOf } from '../fx/spills.js';
 
 // Where s06 picks the star up (wall fractions); keep in sync with ENTER in s06-constellations.js.
 export const SKY_SPOT = [0.86, 0.12];
@@ -63,7 +64,7 @@ function starOnWall(env, w) {
  * s03: the star is batted off the tree, turns into a night-sky star, bounces off the gift tower and escapes.
  * `mid` (optional) draws on the wall between the sky and the star: WP-08's pets, so the star stays in front of them.
  */
-export function drawEscape(zoneId, ctx, w, h, t, local, env, C, mid = null) {
+export function drawEscape(zoneId, ctx, w, h, t, local, env, C, mid = null, { zig = null } = {}) {
   const bat = C.at('bat');
   if (zoneId === 'star') {
     if (local < bat) projectedStar(ctx, w, h, t, { alpha: clamp(local / 2), spin: 1 });
@@ -73,24 +74,29 @@ export function drawEscape(zoneId, ctx, w, h, t, local, env, C, mid = null) {
   skyBase(zoneId, ctx, w, h, t);
   mid?.();
   if (local < bat) return;
-  const { c, R } = starOnWall(env, w);
+  const { c, R: Rs } = starOnWall(env, w);
   const S = [c[0] * w, c[1] * h];
   const B0 = from(env, 'box1', 0.5, -0.06, [0.78, 0.48]);
   const Bp = [B0[0] * w, B0[1] * h];
   const E = [SKY_SPOT[0] * w, SKY_SPOT[1] * h];
   const k = clamp((local - bat - 0.3) / 2);                 // five-point → night star while it tumbles
   const away = C.at('escape') + 4;
+  // WP-24a: with `zig` (fx/room-story.js zigPath, stage px) the star bounces round the room from the tower top; the
+  // scene draws that part in every zone, and the wall takes it back where the zig-zag ends and carries it away.
+  const R = zig && roomOf(env, w, h), Zend = R && R.map(zig.last[0], zig.last[1]);
+  const z0 = Zend ? zig.start : Infinity, z1 = Zend ? zig.end : bat + 2.6;
   const at = (l) => {
     if (l < bat + 0.6) return [S[0] + Math.sin((l - bat) * 30) * 4, S[1]];                        // the knock: a little wobble
     if (l < bat + 2.6) return bez(S, Bp, 0.05 * h, easeInOutSine((l - bat - 0.6) / 2));            // drops onto the tower
-    return bez(Bp, E, 0.25 * h, easeInOutSine(clamp((l - bat - 2.6) / (away - bat - 2.6))));       // and away
+    if (l >= z0 && l < z1) return null;                                                             // zig-zagging round the room
+    return bez(Zend || Bp, E, 0.25 * h, easeInOutSine(clamp((l - z1) / (away - z1))));             // and away
   };
   const pos = at(local);
   const settled = prog(local, away, away + 3);               // becomes one of the sky's stars
   // WP-22: it leaves as a shooting star: a comet tail along its path, fading as it settles (s07 mirrors it home)
-  const tailA = clamp((local - bat - 2.7) / 0.6) * (1 - settled);
-  if (tailA > 0) cometTail(ctx, Array.from({ length: 16 }, (_, j) => at(Math.max(bat + 2.6, local - j * 0.07))), { width: 0.5 * R, alpha: tailA });
-  starMorph(ctx, w, h, t, pos[0], pos[1], k, { size: R * (1 - 0.3 * settled) });
+  const tailA = clamp((local - Math.max(bat + 2.7, z1 + 0.1)) / 0.6) * (1 - settled);
+  if (tailA > 0) cometTail(ctx, Array.from({ length: 16 }, (_, j) => at(Math.max(z1, bat + 2.6, local - j * 0.07))), { width: 0.5 * Rs, alpha: tailA });
+  if (pos) starMorph(ctx, w, h, t, pos[0], pos[1], k, { size: Rs * (1 - 0.3 * settled) });
   sparkleBurst(ctx, w, h, local, { t0: bat + 2.6, x: Bp[0] / w, y: Bp[1] / h, count: 22, spread: 0.08, up: 0.6, colors: ['gold', 'snow'], duration: 1.6 });
 }
 

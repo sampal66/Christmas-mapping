@@ -210,7 +210,7 @@ const NIGHT_AT = 0.3, NIGHT_LEN = 5.5;   // goodnight pass: s after `title`, s l
 // stage while Orion says s10-orion-01 (wave +8, 4.5 s: his arc pays off with the pets there, WP-12 R4 / F1), then
 // leaves (rising star / snow gust) as the family portrait starts forming.
 const PETS_OUT = C.at('wave') + 12.6;
-// The small rabbit guest was removed (owner, 2026-12-08: the bunny didn't match the story); its clip stays committed.
+// The small rabbit guest was removed (owner, 2026-12-08: the bunny didn't match the story); its clip was deleted in WP-24a.
 const PETS_GONE = PETS_OUT + 3.5;        // last pet's dissolve + rising sparkles done
 // After the 5 s wave each pet breathes on its idle loop (never a held last frame); Orion talks on his line.
 const WAVES = Object.fromEntries(PETS.map((p, i) => [p, [act(`s10-${p}-wave`, C.at('wave') + 0.3 * i, C.at('wave') + 0.3 * i + 5)]]));

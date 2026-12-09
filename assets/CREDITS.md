@@ -40,9 +40,9 @@ gpt-image-2.5-sunburst start frame, 2 takes, owner pick → kling-2.5-turbo 5 s)
 | File | Character | Public-domain basis | Notes |
 |---|---|---|---|
 | `assets/characters/nutcracker/start-standing.jpg`, `app/assets/clips/s04-nutcracker-march.mp4` | Nutcracker soldier (take 1) | E.T.A. Hoffmann, *Nussknacker und Mausekönig* (1816); Tchaikovsky's ballet (1892) | original design (red coat, tall hat, wooden jaw); not any film or ballet production's design |
-| `assets/characters/velveteen/start-standing.jpg`, `app/assets/clips/s08-velveteen-rabbit.mp4` | The Velveteen Rabbit (take 2) | Margery Williams, illustrated by William Nicholson (1922): US public domain since 1998 | worn plush toy after the 1922 book look |
+| `assets/characters/velveteen/start-standing.jpg` (clip `s08-velveteen-rabbit.mp4` deleted in WP-24a, 2026-12-08: removed from the show) | The Velveteen Rabbit (take 2) | Margery Williams, illustrated by William Nicholson (1922): US public domain since 1998 | worn plush toy after the 1922 book look |
 | `assets/characters/gingerbread/start-standing.jpg`, `app/assets/clips/s04-gingerbread-run.mp4` | The Gingerbread Man (take 1) | American folk tale, *St. Nicholas Magazine* (1875) | generic iced cookie |
-| `assets/characters/rabbit/start-standing.jpg`, `app/assets/clips/s10-rabbit-wave.mp4` | small rabbit in a blue jacket (take 2) | after Beatrix Potter's *The Tale of Peter Rabbit* (1902): public domain (US, and UK/EU since 2014) | prompt describes him without naming him or the author; never named on screen; the name may still be a trademark |
+| `assets/characters/rabbit/start-standing.jpg` (clip `s10-rabbit-wave.mp4` deleted in WP-24a, 2026-12-08: removed from the show) | small rabbit in a blue jacket (take 2) | after Beatrix Potter's *The Tale of Peter Rabbit* (1902): public domain (US, and UK/EU since 2014) | prompt describes him without naming him or the author; never named on screen; the name may still be a trademark |
 
 ## Music (WP-05) — kept on the device, not committed
 
