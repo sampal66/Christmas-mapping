@@ -130,7 +130,7 @@ function sceneEnv(z) {
 }
 
 // Rolling frame stats for the Show panel (and the smoke test's fps check).
-const perf = { frames: 0, frameMs: 0, drawMs: 0, last: 0 };
+const perf = { frames: 0, frameMs: 0, drawMs: 0, last: 0, stallMs: 0 };
 window.__perf = perf;
 
 // ---------- build zone canvases ----------
@@ -308,7 +308,7 @@ function updateShow() {
   return st;
 }
 
-function frame(now) {
+function renderFrame(now) {
   const drawStart = performance.now();
   const t = (now - t0) / 1000;
   const showT = mode === 'show' ? updateShow() : undefined;
@@ -385,8 +385,16 @@ function frame(now) {
     perf.frameMs += ((now - perf.last) - perf.frameMs) * k;
     perf.drawMs += ((performance.now() - drawStart) - perf.drawMs) * k;
   }
+  // Longest frame gap while the show plays (shown in the panel): a frozen picture on the wall shows up here.
+  if (perf.last && mode === 'show' && started && clock.playing) perf.stallMs = Math.max(perf.stallMs, now - perf.last);
   perf.last = now; perf.frames++;
   if (mode === 'show' && ++uiTick % 6 === 0) updateShowUI(showT);
+}
+
+// The next frame is requested whatever happens in this one: an uncaught error would otherwise end the loop for good,
+// freezing the picture while the music (its own element) plays on.
+function frame(now) {
+  try { renderFrame(now); } catch (e) { console.error('frame failed', e); }
   requestAnimationFrame(frame);
 }
 
@@ -404,7 +412,7 @@ async function togglePlay() {
   if (mode !== 'show') { if (guided || recheck) exitGuided(); setMode('show'); }
   if (clock.playing) { clock.pause(); }
   else {
-    if (!started) { timeline.reset(); clock.seek(0); started = true; }
+    if (!started) { timeline.reset(); clock.seek(0); started = true; perf.stallMs = 0; }
     // The iPad mirrors to the projector: the panel would be on the wall (first test: on the right wall).
     if (autoHide()) toggleUI(false);
     // Fullscreen hides the iPad's clock and battery on the wall; it needs this tap, so it goes before any await.
@@ -453,7 +461,7 @@ function updateShowUI(st = 0) {
   const cur0 = started ? timeline.sceneAt(st) : null;
   const cut = cutTime(cur0);
   $('cutBtn').disabled = holding || cut === null || cut <= st;
-  if (uiTick % 30 === 0) $('perfLabel').textContent = `${Math.round(1000 / (perf.frameMs || 16.7))} fps · draw ${perf.drawMs.toFixed(1)} ms${clipStats.gpu() === null ? '' : ` · clips ${clipStats.gpu() ? 'GPU' : 'CPU'}`}${clock.recoveries ? ` · music restarted ×${clock.recoveries}` : ''}`;
+  if (uiTick % 30 === 0) $('perfLabel').textContent = `${Math.round(1000 / (perf.frameMs || 16.7))} fps · draw ${perf.drawMs.toFixed(1)} ms${clipStats.gpu() === null ? '' : ` · clips ${clipStats.gpu() ? 'GPU' : 'CPU'}`}${clock.recoveries ? ` · music restarted ×${clock.recoveries}` : ''}${perf.stallMs > 250 ? ` · longest stall ${(perf.stallMs / 1000).toFixed(1)} s` : ''}`;
   $('continueBtn').classList.toggle('on', !!holding);
   $('timeLabel').textContent = started ? `${fmtTime(st)} / ${fmtTime(timeline.duration)}` : `pre-show · ${fmtTime(timeline.duration)}`;
   if (!seeking) $('seekBar').value = started ? String(st / timeline.duration) : '0';

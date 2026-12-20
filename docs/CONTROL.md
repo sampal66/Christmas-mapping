@@ -82,6 +82,11 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
 
+- **2026-12-20 · s02 → s03 freeze fix** (owner: picture froze at the tree → pets change, music kept going) — 0 credits. Not reproducible headless (Chromium stays 25–30 fps).
+  Likely cause: Safari's `drawImage(video)` blocks the main thread (≈ 1 s per call) while a clip has no decoded frame, and s03 is the first scene that draws clips.
+  Fix: clips are drawn only once `requestVideoFrameCallback` reports a presented frame (guard off if rVFC never fires), each is primed by a short muted play after loading;
+  the render loop always requests the next frame (an uncaught error used to end it); the perf label shows `longest stall N s`. sw.js v52. Smoke + precheck PASS.
+  Left: owner to confirm on the iPad; if it still freezes, read the perf label (fps, `longest stall`, `music restarted`) and report it.
 - **2026-12-09 · WP-24b sky and story** — 0 credits. s06: the dissolved swarm gathers into the Great Bear (`fx/great-bear.js`: Ursa Major shape + engraved figure drawn in code; the *Urania's Mirror* plate download was blocked, a cut-out `ursaMajor.png` can replace `bearArt()`), tips (view `rotZ`) and pours stardust from the Dipper's lip onto the cottage roof, then Orion/Canis/Felis come back small and link to it; `COW`/`cow-portrait.js` deleted; side wall telescope + meteors. s07: honey-light drips behind Pooh's balloon, cats look + lean toward the star; icicle lights. s08: lullaby mobile over the cottage, softer windows (`stagePets` `room`), Orion yawns (`s05-orion-yawn`), door shut and lit (`closedDoor`); candle row. s09: tree `rise` ring (fades before the top 30 %), strip star arrow (3 s chase divides LOOP). sw.js v51.
   Precheck PASS (flash worst 2/s, seams Δ0); sizes unchanged (163 · 122 · 79–82); B8 not requested, left as is. Cost A/B interleaved: s06 24.7 → 25.5 (flash-check, 3 pairs), s07 ≈ 20 → 19–23, s08 ≈ 26 → 28 ms (story-cost; more clip keying from the cats' looks).
   Gotcha: `dot()` already corrects a zone's pixel aspect: on the strip use `squash` only for shapes, not per dot (it cost ≈ 2 ms in s07). Left: owner review; wall/iPad checks of the whole chain (see PR); dress rehearsal (REHEARSAL.md).
