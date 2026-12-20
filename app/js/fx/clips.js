@@ -36,11 +36,15 @@ const BASE = new URL('../../assets/clips/', import.meta.url).href;
 const clips = new Map();            // id → { video, ready, failed, keyed canvas }
 let playing = false;
 let frameNo = 0;
+// True once any clip has reported a presented frame: proves requestVideoFrameCallback works here (detached videos
+// included), so "no frame yet" can be trusted to mean "not drawable yet". Never set → clips draw as before.
+let rvfcSeen = false;
+const PRIME_MS = 3000;
 /** Running totals for tools/story-cost.js and the panel: clips keyed, ms spent keying, seeks issued. */
 export const clipStats = { keys: 0, keyMs: 0, seeks: 0, gpu: () => gpuOk };
 
 function load(id) {
-  const c = { video: null, ready: false, failed: false, drawn: -1, src: null, out: null, keyedAt: -1 };
+  const c = { video: null, ready: false, failed: false, drawn: -1, src: null, out: null, keyedAt: -1, frames: 0, priming: false };
   clips.set(id, c);
   (async () => {
     let url = null;
@@ -55,7 +59,25 @@ function load(id) {
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.preload = 'auto';
     v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-    v.addEventListener('loadeddata', () => { c.ready = true; }, { once: true });
+    // Safari's drawImage(video) blocks the main thread (up to ~1 s, every call) while the video has no decoded frame
+    // yet; with a dozen s03 clips that froze the picture at the s02 → s03 change while the music played on. So each
+    // clip counts the frames the browser has really presented (requestVideoFrameCallback) and is only drawn once it
+    // has one; a short muted play right after loading ("priming", one clip at a time from the pre-show) gets it there.
+    if (typeof v.requestVideoFrameCallback === 'function') {
+      const onFrame = () => {
+        c.frames++; rvfcSeen = true;
+        if (c.priming) { c.priming = false; if (c.drawn < frameNo - 1) v.pause(); }
+        v.requestVideoFrameCallback(onFrame);
+      };
+      v.requestVideoFrameCallback(onFrame);
+    }
+    v.addEventListener('loadeddata', () => {
+      c.ready = true;
+      if (typeof v.requestVideoFrameCallback !== 'function' || c.frames) return;
+      c.priming = true;
+      setTimeout(() => { c.priming = false; }, PRIME_MS);
+      v.play().catch(() => { c.priming = false; });
+    }, { once: true });
     v.addEventListener('error', () => { c.failed = true; }, { once: true });
     // currentTime jumps to the target before the new frame is decoded: re-key once the seek has landed.
     v.addEventListener('seeked', () => { c.keyedAt = -1; });
@@ -77,7 +99,8 @@ export async function preloadInOrder(ids) {
   for (const id of ids) {
     const c = clips.get(id) || load(id);
     const t0 = Date.now();
-    while (!c.ready && !c.failed && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 120));
+    const done = () => c.failed || (c.ready && !c.priming);
+    while (!done() && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 120));
   }
 }
 
@@ -88,7 +111,7 @@ export function setClipProbe(fn) { probe = fn; }
 
 /** True while any clip is still loading or seeking (tools/precheck.js waits on it before reading a frame). */
 export function clipsBusy() {
-  for (const c of clips.values()) if (!c.failed && (!c.ready || c.video?.seeking)) return true;
+  for (const c of clips.values()) if (!c.failed && (!c.ready || c.priming || c.video?.seeking)) return true;
   return false;
 }
 
@@ -99,7 +122,7 @@ export function clipReady(id) { return !!(clips.get(id) || load(id)).ready; }
 export function clipsFrame(isPlaying) {
   playing = isPlaying;
   for (const c of clips.values()) {
-    if (c.ready && !c.video.paused && c.drawn < frameNo) c.video.pause();
+    if (c.ready && !c.priming && !c.video.paused && c.drawn < frameNo) c.video.pause();
   }
   frameNo++;
 }
@@ -284,6 +307,7 @@ export function drawClip(ctx, id, time, opts = {}) {
   }
   if (moving && v.paused) v.play().catch(() => {});
   else if (!moving && !v.paused) v.pause();
+  if (rvfcSeen && !c.frames) { probe?.({ id, time, drawn: false }); return false; }   // no frame yet: see load()
 
   const [u0, v0, u1, v1] = crop;
   // drawn height of the whole frame in device px (the canvas transform's larger axis scale covers ctx.scale(k, 1))
