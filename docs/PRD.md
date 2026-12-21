@@ -112,7 +112,7 @@ Deliver a reliable, delightful, baby-safe show on Dec 24 that:
 | 6 | Constelaciones: the wall becomes the sky (*Waltz of the Flowers*) | light show |
 | 7 | El tarro de miel: Pooh's honey pot; Connor carries the star home | story |
 | 8 | Para ti: first-Christmas message (no photos) | tender |
-| 9 | La estrella de verdad: **live** real star + tree lights; Papá taps Continue | hold point |
+| 9 | La estrella de verdad: **live** real star + tree lights; 15 s countdown (tree charges base → tip), then goes on by itself (option: wait for Continue) | hold point |
 | 10 | Gran final: Santa's sleigh, soft fireworks, goodbye; one family photo as a constellation | light show |
 
 Target ≈12 min (agreed range 10–15). The beat sheet, live-moment plan and cut list are in
@@ -140,6 +140,7 @@ Target ≈12 min (agreed range 10–15). The beat sheet, live-moment plan and cu
 | Tree too bright or green | Tree lights off until the finale; the flocked tips take colour well. |
 
 ## Changelog
+- **2026-12-20** — s09: 15 s auto countdown with the tree charging, no Continue needed (owner).
 - **2026-12-09** — WP-24b: C1 status (s06 Great Bear, s06–s09 room touches and side walls).
 - **2026-12-08** — WP-24a: C1 status (s04 bows, s03–s05 room touches and side walls); rabbit clips deleted.
 - **2026-12-08** — WP-25: C1 status (s10 fireworks round 2 + room-wide finale).

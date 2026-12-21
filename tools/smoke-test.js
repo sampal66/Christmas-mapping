@@ -107,23 +107,36 @@ const secs = (label) => { const [m, ss] = label.split(' ')[0].split(':').map(Num
     await page.click('#cutBtn');
     await page.waitForTimeout(400);
     check(secs(await label()) >= 40 && secs(await label()) < 45, `Cut jumps to s01's cut cue (got "${await label()}")`);
-    // Hold: seek just before the s09 hold point; it loops until Continue.
+    // Hold (owner 2026-12-20): inside the s09 hold window the 15 s real-star countdown starts by itself (the tree
+    // charges), the loop keeps playing, and the show goes on with no tap. "Go now" still skips the wait.
     const hold = show.holds[0];
     await seek(hold.at - 2);
     await page.waitForTimeout(3500);
     check(await page.locator('#continueBtn').isEnabled(), 'hold point reached, Continue enabled');
     const inLoop = secs(await label());
     check(inLoop >= Math.floor(hold.loop[0]) && inLoop <= hold.loop[1], `looping inside hold window (got "${await label()}")`);
+    check(/Go now/.test(await page.locator('#continueBtn').textContent()), 'the 15 s star countdown starts by itself');
     if (shots) await page.screenshot({ path: path.join(shots, 'hold.png') });
-    // Owner 2026-12-08: the first Continue starts a 15 s countdown (time to put the real star on); the loop keeps
-    // playing. A second tap ("Go now") goes on at once.
-    await page.click('#continueBtn');
+    await page.waitForTimeout(13000);
+    check(secs(await label()) >= Math.floor(hold.at), `goes on by itself after 15 s (got "${await label()}")`);
+    // "Go now" skips the rest of the countdown.
+    await seek(hold.loop[0] + 1);
     await page.waitForTimeout(1200);
-    check(/Go now/.test(await page.locator('#continueBtn').textContent()), 'Continue starts the 15 s star countdown');
-    check(secs(await label()) <= hold.loop[1], `still looping during the countdown (got "${await label()}")`);
     await page.click('#continueBtn');
     await page.waitForTimeout(1500);
-    check(secs(await label()) >= Math.floor(hold.at), `continues past hold (got "${await label()}")`);
+    check(secs(await label()) >= Math.floor(hold.at), `Go now continues at once (got "${await label()}")`);
+    // Option: wait for Continue (the old behaviour). The first Continue starts the countdown, a second tap goes on.
+    await page.check('#manualHold');
+    await seek(hold.at - 2);
+    await page.waitForTimeout(3500);
+    check(/Continue/.test(await page.locator('#continueBtn').textContent()), 'manual option: waits for Continue');
+    await page.click('#continueBtn');
+    await page.waitForTimeout(1200);
+    check(/Go now/.test(await page.locator('#continueBtn').textContent()), 'manual option: Continue starts the countdown');
+    await page.click('#continueBtn');
+    await page.waitForTimeout(1500);
+    check(secs(await label()) >= Math.floor(hold.at), `manual option: continues past hold (got "${await label()}")`);
+    await page.uncheck('#manualHold');
     // Projected-star fallback toggle persists.
     await page.check('#projStar');
     check(await page.evaluate(() => JSON.parse(localStorage.getItem('christmas-mapping.show.v1')).projectedStar === true), 'projected-star option saved');

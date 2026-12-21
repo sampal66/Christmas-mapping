@@ -20,7 +20,7 @@
 | **Length** | **10–15 min.** Target **≈12 min** plus the pre-show loop and the open-ended live hold. |
 | **Spine** | A mix of two ideas: by family tradition **the youngest places the star**, and the star's light is **how Santa finds the house**. The search goes up into the night sky and **the constellations**, in a classic Disney-style light show. |
 | **Cameos** | **Both, tiny** (≤ 15 s each, cuttable): Steamboat Willie Mickey (1928) and E.H. Shepard-style Pooh. |
-| **Live moment** | **Papá taps Continue himself, afterwards.** The projection waits on a soft loop for as long as it takes. |
+| **Live moment** | **15 s, no tap (owner 2026-12-20).** The tree charges with light from the bottom to the top for 15 s while the real star goes on, then the show goes on by itself. *Go now* skips the wait; the old open-ended wait for Continue is a panel option. |
 | **Photos** (owner, PR review) | **No family photos on screen.** Instead, **one family photo becomes a constellation** at the end: its outline is drawn in stars. The photo stays in the on-device media pack and is turned into star points on the device, never in git. |
 | **Pet voices** (owner, PR review) | **The pets talk**, in animated-feature style (references for tone only: *The Lion King*, *The Secret Life of Pets*). Each pet has its own Spanish character voice; the narrator frames the story. |
 | **Santa** (owner, PR review) | Santa appears **in his sleigh with reindeer, crossing the sky** in the finale: a full animated character, not a silhouette. |
@@ -146,8 +146,8 @@ three short underscores (s03, s05, s07), a handful of sfx, and possibly the musi
 | Step | Who | What the projection does |
 |---|---|---|
 | **Cue in** | — | s08 ends on the narrator: "only one thing is missing…". The projected star at the tip pulses gently twice (a bow, ≥ 1 s per pulse) and fades into a soft gold halo. |
-| **Hold** (open-ended) | Papá lifts `{BABY}` and, together, they place the real star (25 cm, on its spiral holder; top at 2.03 m). Mamá (or a guest) plugs in the tree lights once the star is on. | Dim dusk starfield on the backdrop and right-wall strip; the **tree zone stays dark** so Papá and `{BABY}` aren't lit in the face. The halo marks where the star goes (it helps in the dark). Music-box loop, quiet, seamless. |
-| **Continue** | Papá hands `{BABY}` back, walks to the iPad and taps **Continue**. | s10 starts with a warm ripple up the tree from the lit star. |
+| **Hold** (15 s; open-ended with the panel option) | Papá lifts `{BABY}` and, together, they place the real star (25 cm, on its spiral holder; top at 2.03 m). Mamá (or a guest) plugs in the tree lights once the star is on. | Dim dusk starfield on the backdrop and right-wall strip; the **tree zone stays dark** so Papá and `{BABY}` aren't lit in the face. The halo marks where the star goes (it helps in the dark). Music-box loop, quiet, seamless. |
+| **Continue** | Automatic after the 15 s countdown, while the tree's charge reaches the tip (no tap needed; *Go now* on the iPad goes earlier). | s10 starts with a warm ripple up the tree from the lit star. |
 
 **Fallbacks**
 - `{BABY}` is asleep or fussy: Papá (or Mamá) places the star alone ("for `{BABY}`"), then Continue as normal.
@@ -247,6 +247,7 @@ effects, held to the quality bar above. **First, a style test before committing:
 sheet plus one 5 s clip on black, judged on the real projector or the TV.
 
 ## Changelog
+- **2026-12-20** — §01/§05: the live star moment is a 15 s countdown with the tree charging base → tip, then the show goes on by itself (owner).
 - **2026-12-09** — §04/§05: s09 tree ring + side-wall arrow; s06 Great Bear replaces the cow (WP-24b).
 - **2026-12-06** — §04: s10 fireworks display arc + firework sounds (WP-17b).
 - **2026-12-06** — §04: s03/s06/s07 star transitions are night-sky motions (WP-22).

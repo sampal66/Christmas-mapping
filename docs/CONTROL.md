@@ -82,6 +82,9 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
 
+- **2026-12-20 · Real star: 15 s auto** (owner) — 0 credits. s09's hold now starts a 15 s countdown by itself; the tree charges base → tip (`s09.charge`, `wipe` layer)
+  and the show goes on with no tap. *Go now* skips; panel option *Real star: wait for my Continue* (`manualHold`, off) restores the old wait. sw.js v53.
+  Smoke (auto, Go now, manual) + precheck PASS (tree seam Δ0). Gotcha: the tree now lights fully to the tip during the 15 s, softly (alpha ≤ 0.65).
 - **2026-12-20 · s02 → s03 freeze fix** (owner: picture froze at the tree → pets change, music kept going) — 0 credits. Not reproducible headless (Chromium stays 25–30 fps).
   Likely cause: Safari's `drawImage(video)` blocks the main thread (≈ 1 s per call) while a clip has no decoded frame, and s03 is the first scene that draws clips.
   Fix: clips are drawn only once `requestVideoFrameCallback` reports a presented frame (guard off if rVFC never fires), each is primed by a short muted play after loading;
