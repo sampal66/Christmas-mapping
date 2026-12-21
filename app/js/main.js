@@ -301,6 +301,11 @@ function updateShow() {
   if (clock.playing) {
     // Once a hold is reached it stays active (looping) until Continue releases it.
     if (!holding) holding = timeline.holdAt(st);
+    // Owner (2026-12-20): by default the real-star moment needs no tap. As soon as the hold window starts, the 15 s
+    // countdown runs (the tree fills with light from the bottom up, s09) and the show then goes on by itself.
+    if (!holding && !manualHold()) holding = timeline.holds.find((h) => !timeline.released.has(h.id) && st >= h.loop[0] && st < h.at) || null;
+    if (holding && !releaseAt && !manualHold()) releaseAt = performance.now() + CONTINUE_GRACE * 1000;
+    if (holdScene) holdScene.charge = holding && releaseAt ? clamp01(1 - (releaseAt - performance.now()) / (CONTINUE_GRACE * 1000)) : null;
     if (holding && releaseAt && performance.now() >= releaseAt) { releaseHold(); st = clock.showTime; }
     if (holding && st >= holding.loop[1]) { clock.seek(holding.loop[0]); st = holding.loop[0]; }
     if (st >= timeline.duration) { stopShow(); return; }
@@ -488,12 +493,16 @@ function setProjectedStar(on) {
 }
 const autoHide = () => showOptions().autoHide !== false;
 const autoFull = () => showOptions().autoFull !== false;
+const manualHold = () => showOptions().manualHold === true;
+const holdScene = scenes.find((s) => s.hold);
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 function loadShowOptions() {
   const o = showOptions();
   if (finale) finale.options.projectedStar = !!o.projectedStar;
   $('projStar').checked = !!o.projectedStar;
   $('autoHide').checked = o.autoHide !== false;
   $('autoFull').checked = o.autoFull !== false;
+  $('manualHold').checked = o.manualHold === true;
 }
 
 let seeking = false;
@@ -526,6 +535,7 @@ $('cutBtn').addEventListener('click', jumpToCut);
 $('projStar').addEventListener('change', (e) => { setProjectedStar(e.target.checked); });
 $('autoHide').addEventListener('change', (e) => { saveShowOption('autoHide', e.target.checked); });
 $('autoFull').addEventListener('change', (e) => { saveShowOption('autoFull', e.target.checked); });
+$('manualHold').addEventListener('change', (e) => { saveShowOption('manualHold', e.target.checked); });
 $('fillScreen').checked = fillScreen;
 $('fillScreen').addEventListener('change', (e) => {
   fillScreen = e.target.checked;
