@@ -4,7 +4,10 @@
 > Big parts are built in **separate Claude sessions**, one work package (WP) each, so no session's context
 > window gets large. Rules: [AGENTS.md §03a](AGENTS.md#03a--session-strategy-small-context-windows).
 
-**Show date:** 2026-12-24 · **Last updated:** 2026-12-09 · **Live app:** https://sampal66.github.io/Christmas-mapping/
+> **🎄 Project closed (2026-12-25):** the show ran on 2026-12-24 and was a success. Starting the 2027 version? Read
+> **[FINAL_REPORT_2026.md](FINAL_REPORT_2026.md)** first (summary, costs, lessons, kickoff prompt).
+
+**Show date:** 2026-12-24 · **Last updated:** 2026-12-25 · **Live app:** https://sampal66.github.io/Christmas-mapping/
 
 ---
 
@@ -82,6 +85,9 @@ Definition of Done, then update docs/CONTROL.md (status + handoff note) and open
 
 Newest first. Each session appends **≤ 5 lines**: what was done, what's left, and any gotchas for the next session.
 
+- **2026-12-25 · Project close-out** (owner: show done, a success) — 0 credits. Wrote `docs/FINAL_REPORT_2026.md`: summary, scenes, app + tools,
+  providers, costs (≈ 140k ElevenLabs credits, money table for the owner to fill), lessons, processes, 2027 timeline + kickoff prompt.
+  Left (owner): fill the ✍️ fields (show-night notes, actual money spent). Open at close: WP-07 MP4 export never built.
 - **2026-12-20 · Real star: 15 s auto** (owner) — 0 credits. s09's hold now starts a 15 s countdown by itself; the tree charges base → tip (`s09.charge`, `wipe` layer)
   and the show goes on with no tap. *Go now* skips; panel option *Real star: wait for my Continue* (`manualHold`, off) restores the old wait. sw.js v53.
   Smoke (auto, Go now, manual) + precheck PASS (tree seam Δ0). Gotcha: the tree now lights fully to the tip during the 15 s, softly (alpha ≤ 0.65).

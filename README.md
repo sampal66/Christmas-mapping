@@ -6,6 +6,7 @@ a sideboard stage on the right and a Christmas tree on the left, driven by an iP
 ## Docs
 | Doc | Purpose |
 |---|---|
+| [FINAL_REPORT_2026](docs/FINAL_REPORT_2026.md) | **Project closed (2026-12-24 show done).** Read first for the 2027 version: what we built, providers, costs, lessons, how to restart |
 | [CONTROL](docs/CONTROL.md) | **Start here:** work-package board, session kickoff prompt, handoff log |
 | [PRD](docs/PRD.md) | What we're building and why, plus feature status |
 | [DESIGN_SYSTEM](docs/DESIGN_SYSTEM.md) | Palette, typography, characters, motion safety, audio, assets |

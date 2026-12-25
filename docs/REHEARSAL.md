@@ -31,13 +31,15 @@ Print this, or keep it open on a phone. Go top to bottom at every rehearsal and 
       Sky too bright on the wall: `?sky=night` (or `black`); `?sky=dark` is the default.
 
 ## 4 · Calibration (1 minute)
+- [ ] **Go fullscreen first**, in the same view the show plays in (2026 show night: the mapping shifted a little
+      when Safari went from normal view to fullscreen; FINAL_REPORT_2026 §06.1).
 - [ ] Mapper → Guided → **Quick re-check**: the crosshairs land on the wall and box corners.
 - [ ] The star crosshair is on the **gold topper**, not on the black cut-out star behind it.
 - [ ] Everything moved together (tripod knocked)? Shift it all back with the arrows. One zone off? Redo that step.
 
 ## 5 · Sound
 - [ ] Soundbar on, Bluetooth paired with the iPad.
-- [ ] Volume at the level marked in rehearsal: ______ (the finale fireworks are real but balanced; the dog and the
+- [ ] Volume at the level marked in rehearsal: ______ (2026 show: iPad at max, soundbar at 36) (the finale fireworks are real but balanced; the dog and the
       baby are in the room, so never louder than the music).
 - [ ] *Show controls* → **sync test** (beep + flash): move the audio delay slider until they match: ______ ms.
 
