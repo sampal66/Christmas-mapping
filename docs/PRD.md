@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Status** | v1 — requirements agreed, build in progress |
+| **Status** | Closed — the show ran on 2026-12-24 ([final report](FINAL_REPORT_2026.md)) |
 | **Show date** | December 24, 2026 (evening) |
 | **Last updated** | 2026-11-18 |
 
@@ -140,6 +140,7 @@ Target ≈12 min (agreed range 10–15). The beat sheet, live-moment plan and cu
 | Tree too bright or green | Tree lights off until the finale; the flocked tips take colour well. |
 
 ## Changelog
+- **2026-12-25** — Status: project closed after the show; see FINAL_REPORT_2026.md.
 - **2026-12-20** — s09: 15 s auto countdown with the tree charging, no Continue needed (owner).
 - **2026-12-09** — WP-24b: C1 status (s06 Great Bear, s06–s09 room touches and side walls).
 - **2026-12-08** — WP-24a: C1 status (s04 bows, s03–s05 room touches and side walls); rabbit clips deleted.
